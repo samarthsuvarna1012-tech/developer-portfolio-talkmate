@@ -42,24 +42,24 @@ jobs:
               });
               return;
             }
-            const isApproval = /^@gemini-cli\\s+\\/approve\\s+\\S+/i.test(request);
-            const isBareApproval = /^@gemini-cli\\s+\\/approve\\s*$/i.test(request);
+            const isApproval = /^@gemini-cli\s+\/approve\s+\S+/i.test(request);
+            const isBareApproval = /^@gemini-cli\s+\/approve\s*$/i.test(request);
             if (isBareApproval) {
               core.setOutput('command', 'invalid');
               await github.rest.issues.createComment({
                 ...context.repo,
                 issue_number: context.issue.number,
-                body: 'Please approve an exact plan by including its bot-authored plan comment URL or ID: `@gemini-cli /approve <comment-url-or-id>`. No changes were made.'
+                body: 'Include the exact plan comment URL or ID: `@gemini-cli /approve <comment-url-or-id>`. No changes were made.'
               });
               return;
             }
-            const contextText = request.replace(/^@gemini-cli\\s*/i, '').trim();
+            const contextText = request.replace(/^@gemini-cli\s*/i, '').trim();
             core.setOutput('command', isApproval ? 'approve' : 'invoke');
             core.setOutput('additional_context', contextText);
             await github.rest.issues.createComment({
               ...context.repo,
               issue_number: context.issue.number,
-              body: 'Project Commander received your request. You can follow the run here: ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId
+              body: 'Project Commander received your request. Track progress: ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId
             });
 
   invoke:
