@@ -21,24 +21,69 @@ jobs:
       contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
       github.event.comment.author_association || github.event.review.author_association || '') }}
     runs-on: ubuntu-latest
+    outputs:
+      command: ${{ steps.route.outputs.command }}
+      additional_context: ${{ steps.route.outputs.additional_context }}
     steps:
-      - name: Validate request and keep this pilot read-only
+      - name: Validate and route request
+        id: route
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        env:
+          REQUEST: ${{ github.event.comment.body || github.event.review.body }}
         with:
           script: |
-            const request = context.payload.comment?.body ?? context.payload.review?.body ?? '';
-            const issue_number = context.issue.number;
-            if (!/^@gemini-cli(?:\\s|$)/i.test(request)) return;
-            let body;
+            const request = process.env.REQUEST || '';
             if (request.length > 4000) {
-              body = 'Project Commander requests are limited to 4,000 characters. Please shorten your request.';
-            } else if (/^@gemini-cli\\s+\\/approve(?:\\s|$)/i.test(request)) {
-              body = 'Approval-based code execution is not enabled yet. This pilot is read-only; no code, branches, pull requests, or deployments will be changed.';
-            } else {
-              body = 'Project Commander received your request. This pilot is currently read-only. I will inspect the repository and provide findings or a proposed plan, but will not change files, create branches, merge, or deploy.';
+              core.setOutput('command', 'invalid');
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: context.issue.number,
+                body: 'Project Commander requests are limited to 4,000 characters. Please shorten your request.'
+              });
+              return;
             }
+            const isApproval = /^@gemini-cli\\s+\\/approve\\s+\\S+/i.test(request);
+            const isBareApproval = /^@gemini-cli\\s+\\/approve\\s*$/i.test(request);
+            if (isBareApproval) {
+              core.setOutput('command', 'invalid');
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: context.issue.number,
+                body: 'Please approve an exact plan by including its bot-authored plan comment URL or ID: `@gemini-cli /approve <comment-url-or-id>`. No changes were made.'
+              });
+              return;
+            }
+            const contextText = request.replace(/^@gemini-cli\\s*/i, '').trim();
+            core.setOutput('command', isApproval ? 'approve' : 'invoke');
+            core.setOutput('additional_context', contextText);
             await github.rest.issues.createComment({
               ...context.repo,
-              issue_number,
-              body
+              issue_number: context.issue.number,
+              body: 'Project Commander received your request. You can follow the run here: ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId
             });
+
+  invoke:
+    needs: dispatch
+    if: ${{ needs.dispatch.outputs.command == 'invoke' }}
+    uses: ./.github/workflows/gemini-invoke.yml
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    with:
+      additional_context: ${{ needs.dispatch.outputs.additional_context }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
+  plan-execute:
+    needs: dispatch
+    if: ${{ needs.dispatch.outputs.command == 'approve' }}
+    uses: ./.github/workflows/gemini-plan-execute.yml
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    with:
+      additional_context: ${{ needs.dispatch.outputs.additional_context }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
