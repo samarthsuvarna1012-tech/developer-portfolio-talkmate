@@ -1,0 +1,93 @@
+name: "Project Commander - Gemini Dispatch"
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  dispatch:
+    if: >-
+      ${{ github.event.sender.type == 'User' &&
+      startsWith(github.event.comment.body || github.event.review.body || '', '@gemini-cli') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+      github.event.comment.author_association || github.event.review.author_association || '') }}
+    runs-on: ubuntu-latest
+    outputs:
+      command: ${{ steps.route.outputs.command }}
+      additional_context: ${{ steps.route.outputs.additional_context }}
+    steps:
+      - name: Validate and route request
+        id: route
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7
+        env:
+          REQUEST: ${{ github.event.comment.body || github.event.review.body }}
+        with:
+          script: |
+            const request = process.env.REQUEST || '';
+            if (!/^@gemini-cli(?:\s|$)/i.test(request)) {
+              core.setOutput('command', 'invalid');
+              return;
+            }
+            if (request.length > 4000) {
+              core.setOutput('command', 'invalid');
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: context.issue.number,
+                body: 'Project Commander requests are limited to 4,000 characters. Please shorten your request.'
+              });
+              return;
+            }
+            const isApproval = /^@gemini-cli\s+\/approve\s+\S+/i.test(request);
+            const isBareApproval = /^@gemini-cli\s+\/approve\s*$/i.test(request);
+            if (isBareApproval) {
+              core.setOutput('command', 'invalid');
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: context.issue.number,
+                body: 'Include the exact plan comment URL or ID: `@gemini-cli /approve <comment-url-or-id>`. No changes were made.'
+              });
+              return;
+            }
+            const contextText = request.replace(/^@gemini-cli\s*/i, '').trim();
+            core.setOutput('command', isApproval ? 'approve' : 'invoke');
+            core.setOutput('additional_context', contextText);
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: context.issue.number,
+              body: 'Project Commander received your request. Track progress: ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId
+            });
+
+  invoke:
+    needs: dispatch
+    if: ${{ needs.dispatch.outputs.command == 'invoke' }}
+    uses: ./.github/workflows/gemini-invoke.yml
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    with:
+      additional_context: ${{ needs.dispatch.outputs.additional_context }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
+  plan-execute:
+    needs: dispatch
+    if: ${{ needs.dispatch.outputs.command == 'approve' }}
+    uses: ./.github/workflows/gemini-plan-execute.yml
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    with:
+      additional_context: ${{ needs.dispatch.outputs.additional_context }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
