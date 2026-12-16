@@ -33,7 +33,7 @@ jobs:
         with:
           script: |
             const request = process.env.REQUEST || '';
-            if (!/^@gemini-cli(?:\\s|$)/i.test(request)) {
+            if (!/^@gemini-cli(?:\s|$)/i.test(request)) {
               core.setOutput('command', 'invalid');
               return;
             }
