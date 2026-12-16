@@ -5,7 +5,7 @@ on:
     inputs:
       additional_context:
         type: string
-        required: false
+        required: true
         description: "Request from an authorized repository collaborator"
     secrets:
       GEMINI_API_KEY:
@@ -29,17 +29,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Prepare request context
+      - name: Prepare request context and command
         shell: bash
         run: |
-          mkdir -p .gemini
-          jq -n \
-            --arg title "$TITLE" \
-            --arg description "$DESCRIPTION" \
-            --arg event "$EVENT_NAME" \
-            --arg issue "$ISSUE_NUMBER" \
-            --arg repository "$REPOSITORY" \
-            --arg request "$ADDITIONAL_CONTEXT" \
+          mkdir -p .gemini/commands
+          cp .github/commands/project-commander-invoke.toml .gemini/commands/project-commander-invoke.toml
+          jq -n \\
+            --arg title "$TITLE" \\
+            --arg description "$DESCRIPTION" \\
+            --arg event "$EVENT_NAME" \\
+            --arg issue "$ISSUE_NUMBER" \\
+            --arg repository "$REPOSITORY" \\
+            --arg request "$ADDITIONAL_CONTEXT" \\
             '{title:$title, description:$description, event_name:$event, issue_number:$issue, repository:$repository, additional_context:$request}' > .gemini/context.json
         env:
           TITLE: ${{ github.event.issue.title || github.event.pull_request.title }}
