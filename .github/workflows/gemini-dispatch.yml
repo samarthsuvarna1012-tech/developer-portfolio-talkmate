@@ -33,6 +33,10 @@ jobs:
         with:
           script: |
             const request = process.env.REQUEST || '';
+            if (!/^@gemini-cli(?:\\s|$)/i.test(request)) {
+              core.setOutput('command', 'invalid');
+              return;
+            }
             if (request.length > 4000) {
               core.setOutput('command', 'invalid');
               await github.rest.issues.createComment({
