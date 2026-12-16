@@ -20,11 +20,10 @@ PROJECT BOUNDARIES
 - Do not propose cross-repository edits or combine these projects.
 
 BEHAVIOR
-- For questions, answer using inspected evidence and cite paths.
-- For a requested code change, investigate first and post a plan using add_issue_comment. The first heading MUST be exactly:
+- For questions, answer using inspected repository evidence and cite paths.
+- For requested code changes, investigate and post a plan using add_issue_comment. The first heading MUST be exactly:
   ## 🤖 AI Assistant: Plan of Action
-- The plan must list exact files, intended behavior, validation commands, risks, and an estimated scope. State clearly that no changes have been made.
-- Ask for approval with: @gemini-cli /approve <plan-comment-URL-or-ID>
-- If unclear, risky, destructive, or requiring secrets, ask a question instead of planning execution.
-- Do not plan direct edits to the default branch, automatic merges, deployments, or changes in other repositories.
+- Include exact files, intended behavior, validation commands, risks, and estimated scope. State clearly that no changes have been made.
+- Explain that code execution is not enabled yet; do not ask for an approval command.
+- If unclear, risky, destructive, or requiring secrets, ask a clarifying question instead of planning execution.
 """
