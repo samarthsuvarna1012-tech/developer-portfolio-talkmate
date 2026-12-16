@@ -31,7 +31,7 @@ jobs:
         with:
           script: |
             const request = context.payload.comment?.body ?? context.payload.review?.body ?? '';
-            if (!/^@gemini-cli(?:\\s|$)/i.test(request)) {
+            if (!/^@gemini-cli(?:\s|$)/i.test(request)) {
               core.setOutput('command', 'invalid');
               return;
             }
@@ -44,8 +44,8 @@ jobs:
               });
               return;
             }
-            const isApproval = /^@gemini-cli\\s+\\/approve(?:\\s|$)/i.test(request);
-            const contextText = request.replace(/^@gemini-cli\\s*/i, '').trim();
+            const isApproval = /^@gemini-cli\s+\/approve(?:\s|$)/i.test(request);
+            const contextText = request.replace(/^@gemini-cli\s*/i, '').trim();
             core.setOutput('command', isApproval ? 'approve' : 'invoke');
             core.setOutput('additional_context', contextText);
 
