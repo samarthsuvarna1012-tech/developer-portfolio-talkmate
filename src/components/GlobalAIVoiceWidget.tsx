@@ -62,7 +62,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             if (!segment) continue;
 
             const normalizedSegment = segment.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-            const normalizedSpokenText = assistantSpeechTextRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+            const normalizedSpokenText = assistantSpeechTextRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
             const spokenWords = normalizedSpokenText.split(' ').filter((word) => word.length > 2);
             const segmentWords = normalizedSegment.split(' ').filter((word) => word.length > 2);
             const overlap = segmentWords.length
