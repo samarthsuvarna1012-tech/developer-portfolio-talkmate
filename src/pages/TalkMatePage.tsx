@@ -448,12 +448,14 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       const decoder = new TextDecoder();
       let accumulatedText = '';
       let buffer = '';
+      let receivedDone = false;
 
       const processFrame = (frame: string) => {
         const dataLines = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'));
         if (!dataLines.length) return;
         const payload = JSON.parse(dataLines.map((line) => line.slice(5).trimStart()).join('\n'));
         if (payload.error) throw new Error(payload.error);
+        if (payload.done === true) receivedDone = true;
         if (payload.text) {
           accumulatedText += payload.text;
           setSessions((prev) => prev.map((s) => s.id === activeSessionId
@@ -471,6 +473,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         if (done) break;
       }
       if (buffer.trim()) processFrame(buffer);
+      if (!receivedDone) throw new Error('The response stream ended before completion. Please retry.');
 
       setSessions((prev) =>
         prev.map((s) => {
@@ -602,6 +605,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
   const clearChat = () => {
     if (window.confirm('Clear current conversation history?')) {
+      chatAbortControllerRef.current?.abort();
+      chatAbortControllerRef.current = null;
+      setIsLoading(false);
       updateActiveSessionMessages([DEFAULT_WELCOME_MSG]);
       showNotice('success', 'Conversation cleared.');
     }
