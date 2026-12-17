@@ -15,6 +15,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const recognitionRef = useRef<any>(null);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => { statusRef.current = status; }, [status]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
@@ -33,7 +34,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           let interim = '';
           let final = '';
 
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
+          // Rebuild the complete utterance: resultIndex only marks changed results,
+          // so starting there can drop earlier finalized words from the same phrase.
+          for (let i = 0; i < event.results.length; ++i) {
             if (event.results[i].isFinal) {
               final += event.results[i][0].transcript;
             } else {
@@ -41,7 +44,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             }
           }
 
-          const currentText = final || interim;
+          const currentText = `${final} ${interim}`.trim();
           if (currentText.trim()) {
             setTranscript(currentText);
 
@@ -77,6 +80,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     return () => {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      requestAbortRef.current?.abort();
+      requestAbortRef.current = null;
       if (recognitionRef.current) {
         try { recognitionRef.current.stop(); } catch (e) {}
       }
@@ -96,6 +101,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     } else {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      requestAbortRef.current?.abort();
+      requestAbortRef.current = null;
       stopListening();
       window.speechSynthesis?.cancel();
       setStatus('idle');
@@ -165,11 +172,15 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   };
 
   const handleQueryAndSpeak = async (queryText: string) => {
+    requestAbortRef.current?.abort();
+    const controller = new AbortController();
+    requestAbortRef.current = controller;
     setStatus('thinking');
     setTranscript(queryText);
 
     try {
       const response = await fetch('/api/chat', {
+        signal: controller.signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -207,16 +218,20 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       }
       if (buffer.trim()) processFrame(buffer);
 
+      if (!isActiveRef.current) return;
       if (fullContent) {
         speakText(fullContent);
       } else {
         setStatus('idle');
       }
     } catch (err) {
+      if (controller.signal.aborted) return;
       console.error(err);
       const errMessage = "Sorry, I couldn't connect right now. Please try asking again!";
       setLastAnswer(errMessage);
       speakText(errMessage);
+    } finally {
+      if (requestAbortRef.current === controller) requestAbortRef.current = null;
     }
   };
 

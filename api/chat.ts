@@ -53,7 +53,7 @@ function isValidMessage(message: unknown): message is ChatMessage {
 function toGeminiContents(messages: ChatMessage[]): Content[] {
   return messages.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
-    parts: [...(message.fileData ? [{ inlineData: message.fileData }] : []), { text: message.content }],
+    parts: [...(message.fileData ? [{ inlineData: { mimeType: message.fileData.mimeType, data: message.fileData.data } }] : []), { text: message.content }],
   }));
 }
 
