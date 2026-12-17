@@ -30,6 +30,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const processedFinalIndexesRef = useRef<Set<number>>(new Set());
   const assistantSpeechTextRef = useRef('');
   const recognitionRunningRef = useRef(false);
+  const speechSessionRef = useRef(0);
+  const queuedUtterancesRef = useRef(0);
 
   useEffect(() => { statusRef.current = status; }, [status]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
@@ -92,6 +94,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           // A user's new speech can interrupt playback or cancel a stale answer,
           // while the recognizer itself remains active.
           if (heardUserSpeech && statusRef.current === 'speaking') {
+            speechSessionRef.current += 1;
+            queuedUtterancesRef.current = 0;
             window.speechSynthesis?.cancel();
             assistantSpeechTextRef.current = '';
             setStatus('listening');
@@ -216,6 +220,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     pendingInterimTranscriptRef.current = '';
     requestAbortRef.current?.abort();
     requestAbortRef.current = null;
+    speechSessionRef.current += 1;
+    queuedUtterancesRef.current = 0;
     window.speechSynthesis?.cancel();
     assistantSpeechTextRef.current = '';
     wantsListeningRef.current = true;
@@ -257,53 +263,76 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
     stopListening();
+    speechSessionRef.current += 1;
+    queuedUtterancesRef.current = 0;
     window.speechSynthesis?.cancel();
     assistantSpeechTextRef.current = '';
     handleQueryAndSpeak(query);
+  };
+
+  const enqueueSpeechText = (text: string, sessionId: number, onComplete?: () => void) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis || sessionId !== speechSessionRef.current) return;
+
+    const cleanText = text
+      .replace(/[*_#`~\\[\\]]/g, '')
+      .replace(/https?:\\/\\/\\S+/g, 'link')
+      .replace(/\\s+/g, ' ')
+      .trim();
+    if (!cleanText) return;
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.rate = 1.05;
+    utterance.pitch = 1.0;
+    queuedUtterancesRef.current += 1;
+
+    utterance.onstart = () => {
+      if (sessionId === speechSessionRef.current) setStatus('speaking');
+    };
+    utterance.onend = () => {
+      if (sessionId !== speechSessionRef.current) return;
+      queuedUtterancesRef.current = Math.max(0, queuedUtterancesRef.current - 1);
+      if (queuedUtterancesRef.current === 0) {
+        setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
+        if (onComplete) onComplete();
+      }
+    };
+    utterance.onerror = (event) => {
+      if (sessionId !== speechSessionRef.current) return;
+      queuedUtterancesRef.current = Math.max(0, queuedUtterancesRef.current - 1);
+      setVoiceError(event.error === 'not-allowed'
+        ? 'Browser blocked voice playback. Check your sound and autoplay permissions.'
+        : 'I could not play part of the spoken response. The text answer is still available above.');
+      if (queuedUtterancesRef.current === 0) {
+        setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
+        if (onComplete && isActiveRef.current) onComplete();
+      }
+    };
+
+    window.speechSynthesis.speak(utterance);
   };
 
   const speakText = (text: string, onComplete?: () => void) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
       setVoiceError('Voice playback is not supported in this browser. You can read the response on screen.');
       if (onComplete) onComplete();
-      else setStatus('idle');
+      else setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
       return;
     }
 
+    speechSessionRef.current += 1;
+    const sessionId = speechSessionRef.current;
+    queuedUtterancesRef.current = 0;
     window.speechSynthesis.cancel();
     assistantSpeechTextRef.current = text;
-
-    // Clean text for natural speech synthesis
-    const cleanText = text
-      .replace(/[*_#`~\[\]]/g, '')
-      .replace(/https?:\/\/\S+/g, 'link')
-      .trim();
-
-    if (!cleanText) return;
-
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.rate = 1.05;
-    utterance.pitch = 1.0;
-
-    utterance.onstart = () => setStatus('speaking');
-    utterance.onend = () => {
-      assistantSpeechTextRef.current = '';
-      setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
-      if (onComplete) onComplete();
-    };
-    utterance.onerror = (event) => {
-      assistantSpeechTextRef.current = '';
-      setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
-      setVoiceError(event.error === 'not-allowed'
-        ? 'Browser blocked voice playback. Check your sound and autoplay permissions.'
-        : 'I could not play the spoken response. The text answer is still available above.');
-      if (onComplete && isActiveRef.current) onComplete();
-    };
-
-    window.speechSynthesis.speak(utterance);
+    enqueueSpeechText(text, sessionId, onComplete);
   };
 
   const handleQueryAndSpeak = async (queryText: string) => {
+    speechSessionRef.current += 1;
+    const speechSessionId = speechSessionRef.current;
+    queuedUtterancesRef.current = 0;
+    window.speechSynthesis?.cancel();
+    assistantSpeechTextRef.current = '';
     requestAbortRef.current?.abort();
     const controller = new AbortController();
     requestAbortRef.current = controller;
@@ -331,6 +360,21 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       const decoder = new TextDecoder();
       let fullContent = '';
       let buffer = '';
+      let speechBuffer = '';
+
+      const enqueueCompleteSentences = (flush = false) => {
+        const matches = speechBuffer.match(/[\\s\\S]*?[.!?]+(?=\\s|$)/g) ?? [];
+        let consumed = 0;
+        for (const sentence of matches) {
+          consumed += sentence.length;
+          enqueueSpeechText(sentence, speechSessionId);
+        }
+        if (consumed > 0) speechBuffer = speechBuffer.slice(consumed);
+        if (flush && speechBuffer.trim()) {
+          enqueueSpeechText(speechBuffer, speechSessionId);
+          speechBuffer = '';
+        }
+      };
 
       const processFrame = (frame: string) => {
         const dataLines = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'));
@@ -339,7 +383,10 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         if (payload.error) throw new Error(payload.error);
         if (payload.text) {
           fullContent += payload.text;
+          assistantSpeechTextRef.current = fullContent;
+          speechBuffer += payload.text;
           setLastAnswer(fullContent);
+          enqueueCompleteSentences();
         }
       };
 
@@ -352,11 +399,12 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         if (done) break;
       }
       if (buffer.trim()) processFrame(buffer);
+      enqueueCompleteSentences(true);
 
-      if (!isActiveRef.current || controller.signal.aborted || requestAbortRef.current !== controller) return;
+      if (!isActiveRef.current || controller.signal.aborted || requestAbortRef.current !== controller || speechSessionRef.current !== speechSessionId) return;
       if (fullContent) {
         conversationMessagesRef.current = [...requestMessages, { role: 'assistant', content: fullContent }].slice(-12);
-        speakText(fullContent);
+        if (queuedUtterancesRef.current === 0) setStatus(wantsListeningRef.current ? 'listening' : 'idle');
       } else {
         setStatus('idle');
       }
