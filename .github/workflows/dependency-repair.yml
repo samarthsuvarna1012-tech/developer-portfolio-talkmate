@@ -30,7 +30,7 @@ jobs:
           node-version: 20
           cache: npm
       - name: Apply compatible security updates
-        run: npm audit fix --package-lock-only
+        run: npm audit fix
       - name: Ensure manifest was not changed
         run: git diff --exit-code -- package.json
       - name: Install the repaired lockfile
