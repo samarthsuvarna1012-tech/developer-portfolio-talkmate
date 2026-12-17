@@ -36,6 +36,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const pendingInterimTranscriptRef = useRef('');
   const lastProcessedFinalIndexRef = useRef(-1);
   const currentSpeechChunkRef = useRef('');
+  const recentAssistantSpeechRef = useRef<string[]>([]);
   const recognitionRunningRef = useRef(false);
   const speechSessionRef = useRef(0);
   const queuedUtterancesRef = useRef(0);
@@ -71,7 +72,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             if (!segment) continue;
 
             const normalizedSegment = normalizeSpeechText(segment);
-            const normalizedSpokenText = normalizeSpeechText(currentSpeechChunkRef.current);
+            const normalizedSpokenText = normalizeSpeechText([currentSpeechChunkRef.current, ...recentAssistantSpeechRef.current].join(' '));
             const spokenWords = normalizedSpokenText.split(' ').filter((word) => word.length > 2);
             const segmentWords = normalizedSegment.split(' ').filter((word) => word.length > 2);
             const overlap = segmentWords.length
@@ -243,6 +244,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     queuedUtterancesRef.current = 0;
     window.speechSynthesis?.cancel();
     currentSpeechChunkRef.current = '';
+    recentAssistantSpeechRef.current = [];
     wantsListeningRef.current = true;
     setVoiceError('');
     recognitionRetryCountRef.current = 0;
@@ -310,6 +312,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     utterance.onstart = () => {
       if (sessionId === speechSessionRef.current) {
         currentSpeechChunkRef.current = cleanText;
+        recentAssistantSpeechRef.current = [...recentAssistantSpeechRef.current, cleanText].slice(-4);
         setStatus('speaking');
       }
     };
@@ -351,6 +354,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     queuedUtterancesRef.current = 0;
     window.speechSynthesis.cancel();
     currentSpeechChunkRef.current = '';
+    recentAssistantSpeechRef.current = [];
     enqueueSpeechText(text, sessionId, onComplete);
   };
 
