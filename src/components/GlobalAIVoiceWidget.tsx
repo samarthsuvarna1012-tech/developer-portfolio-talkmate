@@ -35,6 +35,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         recognition.lang = navigator.language || 'en-US';
 
         recognition.onresult = (event: any) => {
+          recognitionRetryCountRef.current = 0;
           let interim = '';
           let final = '';
 
@@ -70,7 +71,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             'not-allowed': 'Microphone permission was denied. Allow microphone access in your browser settings, then try again.',
             'service-not-allowed': 'Speech recognition is unavailable in this browser right now.',
             'audio-capture': 'No usable microphone was found. Check your device and try again.',
-            'no-speech': 'No speech was detected. Tap the microphone and try again.',
+            'no-speech': 'No speech detected yet. The assistant is still listening.',
           };
           const errorCode = err?.error || 'unknown';
           if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed' || errorCode === 'audio-capture') {
@@ -96,6 +97,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             if (!wantsListeningRef.current || !isActiveRef.current) return;
             try {
               recognition.start();
+              setVoiceError('');
               setStatus('listening');
             } catch (error) {
               wantsListeningRef.current = false;
