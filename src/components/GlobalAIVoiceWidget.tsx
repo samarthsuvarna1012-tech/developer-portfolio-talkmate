@@ -278,7 +278,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     const cleanText = text
       .replace(/[*_#`~\[\]]/g, '')
       .replace(/https?:\/\/\S+/g, 'link')
-      .replace(/\\s+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
     if (!cleanText) return;
 
