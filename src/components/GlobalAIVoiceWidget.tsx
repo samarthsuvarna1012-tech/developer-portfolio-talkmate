@@ -62,14 +62,15 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             if (!segment) continue;
 
             const normalizedSegment = segment.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-            const spokenWords = assistantSpeechTextRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((word) => word.length > 2);
+            const normalizedSpokenText = assistantSpeechTextRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+            const spokenWords = normalizedSpokenText.split(' ').filter((word) => word.length > 2);
             const segmentWords = normalizedSegment.split(' ').filter((word) => word.length > 2);
             const overlap = segmentWords.length
               ? segmentWords.filter((word) => spokenWords.includes(word)).length / segmentWords.length
               : 0;
+            const exactAssistantEcho = normalizedSegment.length >= 5 && normalizedSpokenText.includes(normalizedSegment);
             const likelyAssistantEcho = statusRef.current === 'speaking'
-              && segmentWords.length >= 3
-              && overlap >= 0.8;
+              && (exactAssistantEcho || (segmentWords.length >= 3 && overlap >= 0.8));
 
             if (result.isFinal) {
               if (processedFinalIndexesRef.current.has(i)) continue;
@@ -211,6 +212,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     // A deliberate listen action interrupts speech or an in-flight answer.
     if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    pendingFinalTranscriptRef.current = '';
+    pendingInterimTranscriptRef.current = '';
     requestAbortRef.current?.abort();
     requestAbortRef.current = null;
     window.speechSynthesis?.cancel();
@@ -396,7 +399,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
               <div className="text-[10px] font-mono text-cyan-400 capitalize flex items-center gap-1">
                 <Activity className="w-3 h-3 animate-pulse" />
                 {status === 'listening' && 'Listening out loud...'}
-                {status === 'thinking' && 'Processing answer...'}
+                {status === 'thinking' && (wantsListeningRef.current ? 'Thinking — still listening...' : 'Processing answer...')}
                 {status === 'speaking' && (wantsListeningRef.current ? 'Speaking — still listening...' : 'Speaking out loud...')}
                 {status === 'idle' && 'Voice Agent Active'}
               </div>
