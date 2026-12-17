@@ -153,7 +153,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           // Browsers may end a continuous recognition session after silence or a
           // transient service interruption. Retry a few times instead of silently
           // leaving the assistant stuck in an idle state.
-          if (recognitionRetryCountRef.current >= 3) {
+          if (recognitionRetryCountRef.current >= 8) {
             wantsListeningRef.current = false;
             setStatus('idle');
             setVoiceError('Voice input paused by the browser. Tap the microphone to resume.');
@@ -172,7 +172,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
               setStatus('idle');
               setVoiceError('Could not restart the microphone. Tap the microphone and try again.');
             }
-          }, 400 * recognitionRetryCountRef.current);
+          }, Math.min(500 * (2 ** (recognitionRetryCountRef.current - 1)), 5_000));
         };
 
         recognitionRef.current = recognition;
