@@ -171,6 +171,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
       if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
       wantsListeningRef.current = false;
+      speechSessionRef.current += 1;
+      queuedUtterancesRef.current = 0;
       requestAbortRef.current?.abort();
       requestAbortRef.current = null;
       if (recognitionRef.current) {
@@ -198,6 +200,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
       if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
       wantsListeningRef.current = false;
+      speechSessionRef.current += 1;
+      queuedUtterancesRef.current = 0;
       requestAbortRef.current?.abort();
       requestAbortRef.current = null;
       stopListening();
@@ -462,14 +466,12 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
                 if (wantsListeningRef.current) {
                   stopListening();
                   setStatus('idle');
-                  stopListening();
-                  setStatus('idle');
                 } else {
                   startListening();
                 }
               }}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-              title={status === 'listening' ? 'Stop Listening' : status === 'thinking' || status === 'speaking' ? 'Interrupt and listen' : 'Start Listening'}
+              title={wantsListeningRef.current ? 'Stop listening' : status === 'thinking' || status === 'speaking' ? 'Interrupt and listen' : 'Start listening'}
             >
               {wantsListeningRef.current ? <Mic className="w-3.5 h-3.5 text-cyan-400 animate-pulse" /> : <MicOff className="w-3.5 h-3.5" />}
             </button>
