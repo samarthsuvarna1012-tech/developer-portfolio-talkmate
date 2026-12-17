@@ -28,7 +28,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const pendingFinalTranscriptRef = useRef('');
   const pendingInterimTranscriptRef = useRef('');
   const processedFinalIndexesRef = useRef<Set<number>>(new Set());
-  const assistantSpeechTextRef = useRef('');
+  const currentSpeechChunkRef = useRef('');
   const recognitionRunningRef = useRef(false);
   const speechSessionRef = useRef(0);
   const queuedUtterancesRef = useRef(0);
@@ -64,7 +64,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             if (!segment) continue;
 
       .replace(/\s+/g, ' ')
-            const normalizedSpokenText = assistantSpeechTextRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+            const normalizedSpokenText = currentSpeechChunkRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
             const spokenWords = normalizedSpokenText.split(' ').filter((word) => word.length > 2);
             const segmentWords = normalizedSegment.split(' ').filter((word) => word.length > 2);
             const overlap = segmentWords.length
@@ -99,7 +99,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             speechSessionRef.current += 1;
             queuedUtterancesRef.current = 0;
             window.speechSynthesis?.cancel();
-            assistantSpeechTextRef.current = '';
+            currentSpeechChunkRef.current = '';
             setStatus('listening');
           } else if (heardUserSpeech && statusRef.current === 'thinking') {
             requestAbortRef.current?.abort();
@@ -229,7 +229,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     speechSessionRef.current += 1;
     queuedUtterancesRef.current = 0;
     window.speechSynthesis?.cancel();
-    assistantSpeechTextRef.current = '';
+    currentSpeechChunkRef.current = '';
     wantsListeningRef.current = true;
     setVoiceError('');
     recognitionRetryCountRef.current = 0;
@@ -272,7 +272,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     speechSessionRef.current += 1;
     queuedUtterancesRef.current = 0;
     window.speechSynthesis?.cancel();
-    assistantSpeechTextRef.current = '';
+    currentSpeechChunkRef.current = '';
     handleQueryAndSpeak(query);
   };
 
@@ -292,11 +292,15 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     queuedUtterancesRef.current += 1;
 
     utterance.onstart = () => {
-      if (sessionId === speechSessionRef.current) setStatus('speaking');
+      if (sessionId === speechSessionRef.current) {
+        currentSpeechChunkRef.current = cleanText;
+        setStatus('speaking');
+      }
     };
     utterance.onend = () => {
       if (sessionId !== speechSessionRef.current) return;
       queuedUtterancesRef.current = Math.max(0, queuedUtterancesRef.current - 1);
+      if (currentSpeechChunkRef.current === cleanText) currentSpeechChunkRef.current = '';
       if (queuedUtterancesRef.current === 0) {
         setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
         if (onComplete) onComplete();
@@ -305,6 +309,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     utterance.onerror = (event) => {
       if (sessionId !== speechSessionRef.current) return;
       queuedUtterancesRef.current = Math.max(0, queuedUtterancesRef.current - 1);
+      if (currentSpeechChunkRef.current === cleanText) currentSpeechChunkRef.current = '';
       setVoiceError(event.error === 'not-allowed'
         ? 'Browser blocked voice playback. Check your sound and autoplay permissions.'
         : 'I could not play part of the spoken response. The text answer is still available above.');
@@ -329,7 +334,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     const sessionId = speechSessionRef.current;
     queuedUtterancesRef.current = 0;
     window.speechSynthesis.cancel();
-    assistantSpeechTextRef.current = text;
+    currentSpeechChunkRef.current = '';
     enqueueSpeechText(text, sessionId, onComplete);
   };
 
@@ -338,7 +343,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     const speechSessionId = speechSessionRef.current;
     queuedUtterancesRef.current = 0;
     window.speechSynthesis?.cancel();
-    assistantSpeechTextRef.current = '';
+    currentSpeechChunkRef.current = '';
     requestAbortRef.current?.abort();
     const controller = new AbortController();
     requestAbortRef.current = controller;
@@ -389,7 +394,6 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         if (payload.error) throw new Error(payload.error);
         if (payload.text) {
           fullContent += payload.text;
-          assistantSpeechTextRef.current = fullContent;
           speechBuffer += payload.text;
           setLastAnswer(fullContent);
           enqueueCompleteSentences();
