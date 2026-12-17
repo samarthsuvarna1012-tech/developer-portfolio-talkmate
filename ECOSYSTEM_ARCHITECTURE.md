@@ -31,6 +31,8 @@ Each repository remains independent. The portfolio links to CodeMaker but does n
 /
 ├── api/
 │   ├── _shared.ts       # Shared request/response and best-effort rate-limit helpers
+│   ├── _validation.mjs   # Strict upload validation
+│   ├── _validation.test.mjs # Upload validation regression tests
 │   ├── chat.ts           # TalkMate Gemini streaming endpoint
 │   ├── contact.ts        # Optional contact-provider delivery
 │   └── health.ts         # Basic API reachability check
@@ -50,12 +52,12 @@ Each repository remains independent. The portfolio links to CodeMaker but does n
 ## 4. TalkMate request flow
 
 1. The browser stores conversation history locally and sends the active conversation to `POST /api/chat`.
-2. The API validates the persona, message count, message lengths, attachment MIME types, and attachment sizes.
+2. The API validates the persona, message count, message lengths, canonical base64, actual file signatures, text encoding, and attachment sizes.
 3. The API reads `GEMINI_API_KEY` only on the server and requests a Gemini streaming response.
 4. Response chunks are sent to the browser as Server-Sent Events (SSE).
 5. The browser parses complete SSE frames, updates the assistant message, and keeps chat history in local storage.
 
-Supported attachments: plain text, Markdown, PDF, JPEG, PNG, and WebP, subject to the 3 MB per-file limit.
+Supported attachments: plain text, Markdown, PDF, JPEG, PNG, and WebP, subject to the 3 MB per-file and combined-request limits.
 
 Only the newly attached file is forwarded with a new chat request; older attachment previews remain in local chat history. Browser storage is local to that browser and is not a cloud sync service.
 
@@ -66,7 +68,7 @@ Only the newly attached file is forwarded with a new chat request; older attachm
 - Requires `GEMINI_API_KEY`.
 - Accepts a known persona and 1–20 messages.
 - Limits each message to 4,000 characters.
-- Accepts the supported attachment MIME types up to 3 MB each.
+- Accepts supported attachments up to 3 MB each and 3 MB combined; validates file signatures and UTF-8 text content.
 - Streams generated response chunks over SSE.
 - Uses a best-effort in-memory request limiter per serverless instance. This is not a globally shared rate limiter.
 
@@ -97,7 +99,7 @@ Do not expose secrets through `VITE_*` variables or commit real credentials.
 - Vercel builds the Vite frontend into `dist/`.
 - Files in `api/` are deployed as serverless functions.
 - `vercel.json` rewrites browser routes such as `/talkmate`, `/about`, and `/projects` to `index.html`, while excluding API paths.
-- The production project domain is `https://samarth-portfolio-1012.vercel.app`.
+- The production project domain is `https://developer-portfolio-talkmate.vercel.app`.
 - A Git push may trigger an automatic Vercel deployment; avoid unnecessary commits and batch related changes.
 
 ## 8. Known limitations to keep visible
