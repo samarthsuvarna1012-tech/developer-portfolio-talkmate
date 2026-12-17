@@ -20,6 +20,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const wantsListeningRef = useRef(false);
   const recognitionRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recognitionRetryCountRef = useRef(0);
+  // Keep a short, in-memory conversation for natural follow-up questions.
+  // It is intentionally not persisted to localStorage or sent to analytics.
+  const conversationMessagesRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
 
   useEffect(() => { statusRef.current = status; }, [status]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
@@ -152,6 +155,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       setTranscript('');
       setLastAnswer('');
       setVoiceError('');
+      conversationMessagesRef.current = [];
     }
   }, [isActive]);
 
@@ -237,6 +241,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     requestAbortRef.current = controller;
     setStatus('thinking');
     setTranscript(queryText);
+    const userMessage = { role: 'user' as const, content: queryText.slice(0, 4_000) };
+    // Keep at most six recent exchanges (12 messages), below the API limit.
+    const requestMessages = [...conversationMessagesRef.current, userMessage].slice(-12);
 
     try {
       const response = await fetch('/api/chat', {
@@ -244,7 +251,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [{ role: 'user', content: queryText.slice(0, 4_000) }],
+          messages: requestMessages,
           personaId: 'friendly-companion',
         }),
       });
@@ -280,6 +287,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
       if (!isActiveRef.current || controller.signal.aborted || requestAbortRef.current !== controller) return;
       if (fullContent) {
+        conversationMessagesRef.current = [...requestMessages, { role: 'assistant', content: fullContent }].slice(-12);
         speakText(fullContent);
       } else {
         setStatus('idle');
