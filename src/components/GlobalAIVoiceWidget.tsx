@@ -17,6 +17,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestAbortRef = useRef<AbortController | null>(null);
+  const wantsListeningRef = useRef(false);
+  const recognitionRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recognitionRetryCountRef = useRef(0);
 
   useEffect(() => { statusRef.current = status; }, [status]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
@@ -69,14 +72,37 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             'audio-capture': 'No usable microphone was found. Check your device and try again.',
             'no-speech': 'No speech was detected. Tap the microphone and try again.',
           };
-          setVoiceError(messages[err?.error] || 'Voice input stopped unexpectedly. You can try starting it again.');
-          if (statusRef.current === 'listening') setStatus('idle');
+          const errorCode = err?.error || 'unknown';
+          if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed' || errorCode === 'audio-capture') {
+            wantsListeningRef.current = false;
+          }
+          setVoiceError(messages[errorCode] || 'Voice input stopped unexpectedly. You can try starting it again.');
         };
 
         recognition.onend = () => {
-          if (statusRef.current === 'listening') {
+          if (!wantsListeningRef.current || !isActiveRef.current) return;
+          // Browsers may end a continuous recognition session after silence or a
+          // transient service interruption. Retry a few times instead of silently
+          // leaving the assistant stuck in an idle state.
+          if (recognitionRetryCountRef.current >= 3) {
+            wantsListeningRef.current = false;
             setStatus('idle');
+            setVoiceError('Voice input paused by the browser. Tap the microphone to resume.');
+            return;
           }
+          if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
+          recognitionRetryCountRef.current += 1;
+          recognitionRetryRef.current = setTimeout(() => {
+            if (!wantsListeningRef.current || !isActiveRef.current) return;
+            try {
+              recognition.start();
+              setStatus('listening');
+            } catch (error) {
+              wantsListeningRef.current = false;
+              setStatus('idle');
+              setVoiceError('Could not restart the microphone. Tap the microphone and try again.');
+            }
+          }, 400 * recognitionRetryCountRef.current);
         };
 
         recognitionRef.current = recognition;
@@ -86,6 +112,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     return () => {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
+      wantsListeningRef.current = false;
       requestAbortRef.current?.abort();
       requestAbortRef.current = null;
       if (recognitionRef.current) {
@@ -112,6 +140,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     } else {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
+      wantsListeningRef.current = false;
       requestAbortRef.current?.abort();
       requestAbortRef.current = null;
       stopListening();
@@ -124,23 +154,34 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   }, [isActive]);
 
   const startListening = () => {
+    if (!isActiveRef.current || !recognitionRef.current) {
+      if (!recognitionRef.current) setVoiceError('Speech recognition is not supported in this browser. You can still use the TalkMate chat page.');
+      return;
+    }
     setVoiceError('');
-    if (recognitionRef.current) {
-      try {
-        window.speechSynthesis?.cancel();
-        setTranscript('');
-        recognitionRef.current.start();
-        setStatus('listening');
-      } catch (error) {
-        console.warn('Could not start voice recognition:', error);
-        setStatus('idle');
-      }
+    wantsListeningRef.current = true;
+    recognitionRetryCountRef.current = 0;
+    if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
+    try {
+      window.speechSynthesis?.cancel();
+      setTranscript('');
+      recognitionRef.current.start();
+      setStatus('listening');
+    } catch (error) {
+      console.warn('Could not start voice recognition:', error);
+      wantsListeningRef.current = false;
+      setStatus('idle');
+      setVoiceError('The microphone could not start. Check browser permission and try again.');
+    }
     } else {
       setVoiceError('Speech recognition is not supported in this browser. You can still use the TalkMate chat page.');
     }
   };
 
   const stopListening = () => {
+    wantsListeningRef.current = false;
+    if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
+    recognitionRetryRef.current = null;
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -150,6 +191,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
   const speakText = (text: string, onComplete?: () => void) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
+      setVoiceError('Voice playback is not supported in this browser. You can read the response on screen.');
       if (onComplete) onComplete();
       else setStatus('idle');
       return;
@@ -179,7 +221,13 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         resumeTimerRef.current = setTimeout(() => startListening(), 500);
       }
     };
-    utterance.onerror = () => setStatus('idle');
+    utterance.onerror = (event) => {
+      setStatus('idle');
+      setVoiceError(event.error === 'not-allowed'
+        ? 'Browser blocked voice playback. Check your sound and autoplay permissions.'
+        : 'I could not play the spoken response. The text answer is still available above.');
+      if (onComplete && isActiveRef.current) onComplete();
+    };
 
     window.speechSynthesis.speak(utterance);
   };
@@ -231,14 +279,14 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       }
       if (buffer.trim()) processFrame(buffer);
 
-      if (!isActiveRef.current) return;
+      if (!isActiveRef.current || controller.signal.aborted || requestAbortRef.current !== controller) return;
       if (fullContent) {
         speakText(fullContent);
       } else {
         setStatus('idle');
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || !isActiveRef.current || requestAbortRef.current !== controller) return;
       console.error(err);
       const errMessage = "Sorry, I couldn't connect right now. Please try asking again!";
       setLastAnswer(errMessage);
