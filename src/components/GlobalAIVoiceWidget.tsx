@@ -133,6 +133,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           const errorCode = err?.error || 'unknown';
           if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed' || errorCode === 'audio-capture') {
             wantsListeningRef.current = false;
+            if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
+            recognitionRetryRef.current = null;
+            setStatus(queuedUtterancesRef.current > 0 ? 'speaking' : 'idle');
           }
           setVoiceError(messages[errorCode] || 'Voice input stopped unexpectedly. You can try starting it again.');
         };
@@ -238,7 +241,6 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     recognitionRetryCountRef.current = 0;
     if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
     try {
-      window.speechSynthesis?.cancel();
       setTranscript('');
       if (!recognitionRunningRef.current) recognitionRef.current.start();
       setStatus('listening');
@@ -280,7 +282,11 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   };
 
   const enqueueSpeechText = (text: string, sessionId: number, onComplete?: () => void) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis || sessionId !== speechSessionRef.current) return;
+    if (typeof window === 'undefined' || sessionId !== speechSessionRef.current) return;
+    if (!window.speechSynthesis) {
+      setVoiceError('Voice playback is not supported in this browser. You can read the response on screen.');
+      return;
+    }
 
     const cleanText = text
       .replace(/[*_#`~\[\]]/g, '')
@@ -457,7 +463,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
                   Speech Mode
                 </span>
               </div>
-              <div className="text-[10px] font-mono text-cyan-400 capitalize flex items-center gap-1">
+              <div role="status" aria-live="polite" className="text-[10px] font-mono text-cyan-400 capitalize flex items-center gap-1">
                 <Activity className="w-3 h-3 animate-pulse" />
                 {status === 'listening' && 'Listening out loud...'}
                 {status === 'thinking' && (wantsListeningRef.current ? 'Thinking — still listening...' : 'Processing answer...')}
