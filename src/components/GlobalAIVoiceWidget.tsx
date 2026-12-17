@@ -93,7 +93,10 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
           // A user's new speech can interrupt playback or cancel a stale answer,
           // while the recognizer itself remains active.
-          if (heardUserSpeech && statusRef.current === 'speaking') {
+          if (heardUserSpeech && (
+            statusRef.current === 'speaking'
+            || (statusRef.current === 'listening' && requestAbortRef.current !== null)
+          )) {
             requestAbortRef.current?.abort();
             requestAbortRef.current = null;
             speechSessionRef.current += 1;
