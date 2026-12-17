@@ -174,6 +174,11 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   }, []);
 
   useEffect(() => {
+    // A response belongs to the session that started it. Stop it when the
+    // visitor switches conversations so it cannot hold the new session busy.
+    chatAbortControllerRef.current?.abort();
+    chatAbortControllerRef.current = null;
+    setIsLoading(false);
     isNearBottomRef.current = true;
   }, [activeSessionId]);
 
