@@ -328,7 +328,10 @@ export const AiOrb: React.FC<AiOrbProps> = React.memo(({
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         navigator.mediaDevices.getUserMedia({ audio: true })
           .then((stream) => {
-            if (isCancelled) return;
+            if (isCancelled) {
+              stream.getTracks().forEach((track) => track.stop());
+              return;
+            }
             mediaStream = stream;
             audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
             analyser = audioContext.createAnalyser();
@@ -337,6 +340,7 @@ export const AiOrb: React.FC<AiOrbProps> = React.memo(({
             source.connect(analyser);
 
             const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            let frameCount = 0;
             const updateMicLevel = () => {
               if (isCancelled || !analyser) return;
               analyser.getByteFrequencyData(dataArray);
@@ -346,15 +350,20 @@ export const AiOrb: React.FC<AiOrbProps> = React.memo(({
               }
               const average = sum / dataArray.length;
               audioEnergyRef.current = Math.min(1, average / 128);
-              setAudioEnergyState(audioEnergyRef.current);
+              // Keep animation smooth while avoiding a React render on every animation frame.
+              frameCount += 1;
+              if (frameCount % 6 === 0) setAudioEnergyState(audioEnergyRef.current);
               requestAnimationFrame(updateMicLevel);
             };
             updateMicLevel();
           })
           .catch(() => {
-            audioEnergyRef.current = 0.45;
-            setAudioEnergyState(0.45);
+            audioEnergyRef.current = 0;
+            setAudioEnergyState(0);
           });
+      } else {
+        audioEnergyRef.current = 0;
+        setAudioEnergyState(0);
       }
     } else if (isSpeaking) {
       let step = 0;
@@ -737,8 +746,17 @@ export const AiOrb: React.FC<AiOrbProps> = React.memo(({
         {/* ===================================================
             BRIGHT GLASS CORE WITH REAL-TIME AUDIO MODULATION
             =================================================== */}
-        <div 
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
           onClick={handleOrbClick}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              handleOrbClick();
+            }
+          }}
           className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 xs:w-24 xs:h-24 sm:w-28 sm:h-28 md:w-30 md:h-30 rounded-full cursor-pointer transition-all duration-500 group-hover:brightness-115 overflow-hidden flex items-center justify-center z-20 ${
             isListening
               ? `bg-gradient-to-br ${activeTheme.coreGradient} scale-[1.03]`
