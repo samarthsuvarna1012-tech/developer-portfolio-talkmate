@@ -74,7 +74,6 @@ export const EcosystemVisualization: React.FC<EcosystemVisualizationProps> = ({ 
           
           <div className="space-y-8 md:space-y-12">
             {projects.map((project, index) => {
-              const isLast = index === projects.length - 1;
               const IconComponent = project.icon;
               
               return (

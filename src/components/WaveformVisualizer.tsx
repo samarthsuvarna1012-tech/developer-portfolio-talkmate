@@ -27,7 +27,7 @@ export const WaveformVisualizer: React.FC<WaveformVisualizerProps> = ({
       if (timestamp - lastUpdate >= 1000 / 30) {
         lastUpdate = timestamp;
         step += 0.12;
-      const newScales = Array.from({ length: barCount }, (_, i) => {
+        const newScales = Array.from({ length: barCount }, (_, i) => {
         const centerDistance = Math.abs(i - barCount / 2) / (barCount / 2);
         const centerWeight = 1 - centerDistance * 0.45;
 

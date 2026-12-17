@@ -34,6 +34,12 @@ export function isRateLimited(history: Map<string, number[]>, ip: string, window
       if (timestamps.every((timestamp) => now - timestamp >= windowMs)) history.delete(key);
       if (history.size <= 8_000) break;
     }
+    // If every entry is recent, still enforce a hard cap by evicting the oldest keys.
+    while (history.size > 10_000) {
+      const oldestKey = history.keys().next().value;
+      if (oldestKey === undefined) break;
+      history.delete(oldestKey);
+    }
   }
   return false;
 }

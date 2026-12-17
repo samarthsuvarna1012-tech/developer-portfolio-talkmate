@@ -55,7 +55,7 @@ export interface Project {
   description: string;
   category: 'AI' | 'Full-Stack' | 'Cloud' | 'DevTools';
   tags: string[];
-  link: string;
+  link?: string;
   githubUrl?: string;
   isFeatured?: boolean;
   image?: string;

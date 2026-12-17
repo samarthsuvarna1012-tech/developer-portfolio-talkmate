@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Bot, Code2, Menu, X, Sparkles, ArrowRight, Home, User, Briefcase, Mail, Mic } from 'lucide-react';
+import { Bot, Code2, Menu, X, Home, User, Briefcase, Mail, Mic } from 'lucide-react';
 import { motion } from 'motion/react';
 import { RoutePath } from '../types';
 

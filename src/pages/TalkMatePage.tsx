@@ -189,7 +189,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     const filtered = sessions.filter(s => s.id !== id);
     setSessions(filtered);
     if (activeSessionId === id) {
-      setActiveSessionId(filtered[0].id);
+      const nextSession = filtered[0];
+      setActiveSessionId(nextSession.id);
+      setSelectedPersona(AI_PERSONAS.find((persona) => persona.id === nextSession.personaId) || AI_PERSONAS[0]);
     }
   };
 
