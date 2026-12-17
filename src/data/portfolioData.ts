@@ -109,7 +109,7 @@ export const PORTFOLIO_PROJECTS: Project[] = [
     id: 'codemaker',
     title: 'CodeMaker AI',
     tagline: 'AI-Powered Software Engineering Workspace',
-    description: 'A unified AI development workspace that brings streaming chat, project-aware coding assistance, file and code review, a sandboxed HTML preview, and GitHub repository import and branch-based upload into one focused interface. Its agent workflows are designed around explicit execution and safe, reviewable code changes.',
+    description: 'An AI software-engineering workspace being developed around a single-page chat and preview experience, project-aware code assistance, sandboxed standalone HTML preview, and GitHub repository import with safe branch-based uploads. The redesigned workspace is still in development; the public URL may show an earlier build.',
     category: 'DevTools',
     tags: ['React', 'TypeScript', 'Node.js', 'Gemini API', 'Coding Agent', 'GitHub Integration', 'Project Intelligence'],
     link: 'https://codemaker-ai.vercel.app/',
@@ -163,7 +163,7 @@ export const WORK_EXPERIENCE: ExperienceItem[] = [
     achievements: [
       'Built a portfolio to document projects, ideas, and the decisions behind them.',
       'Built TalkMate AI as a portfolio-integrated chat assistant with a React interface and server-side AI integration.',
-      'Developed CodeMaker AI, a unified software-engineering workspace with project-aware coding assistance, preview, and GitHub workflows.',
+      'Started building CodeMaker AI, a unified software-engineering workspace with project-aware coding assistance, preview, and GitHub workflows.',
       'Refined project structure and UI patterns by shipping and iterating on real work.'
     ]
   },

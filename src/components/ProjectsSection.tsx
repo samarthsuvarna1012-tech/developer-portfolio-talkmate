@@ -59,7 +59,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ onNavigate }) 
               </div>
               <h4 className="text-2xl sm:text-3xl font-bold text-slate-100 mb-3">CodeMaker AI</h4>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                An AI software-engineering workspace in active development, bringing project-aware coding assistance, code review, preview, and GitHub workflows into one interface. The redesigned workspace is not yet the version running on the public production URL.
+                An AI software-engineering workspace in active development, bringing project-aware code assistance, code understanding and modification, a standalone HTML preview, and GitHub import/upload workflows into one interface. The redesigned workspace is not yet the version running on the public production URL.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

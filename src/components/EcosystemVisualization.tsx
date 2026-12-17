@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Bot, Code2, Shield, ArrowDown, Sparkles } from 'lucide-react';
+import { Bot, Code2, Lightbulb, ArrowDown, Sparkles } from 'lucide-react';
 
 interface EcosystemVisualizationProps {
   className?: string;
@@ -28,17 +28,17 @@ export const EcosystemVisualization: React.FC<EcosystemVisualizationProps> = ({ 
       bgColor: 'bg-purple-500/10 border-purple-500/20',
       status: 'In Development',
       statusColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-      description: 'AI software-engineering workspace with project-aware coding assistance, preview, and GitHub workflows.',
+      description: 'AI software-engineering workspace in development with project-aware code assistance, standalone HTML preview, and GitHub workflows.',
     },
     {
       id: 'evolvex',
       name: 'EVOLVEX',
       tagline: 'Experimental Idea Lab',
-      icon: Shield,
+      icon: Lightbulb,
       color: 'from-rose-500 to-red-400',
       bgColor: 'bg-rose-500/10 border-rose-500/20',
-      status: 'Pre-Release',
-      statusColor: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+      status: 'Experimental',
+      statusColor: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
       description: 'An experimental concept exploring systems, automation, and iterative problem solving.',
     },
   ];

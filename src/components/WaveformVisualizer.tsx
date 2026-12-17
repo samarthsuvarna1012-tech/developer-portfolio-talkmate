@@ -28,23 +28,23 @@ export const WaveformVisualizer: React.FC<WaveformVisualizerProps> = ({
         lastUpdate = timestamp;
         step += 0.12;
         const newScales = Array.from({ length: barCount }, (_, i) => {
-        const centerDistance = Math.abs(i - barCount / 2) / (barCount / 2);
-        const centerWeight = 1 - centerDistance * 0.45;
+          const centerDistance = Math.abs(i - barCount / 2) / (barCount / 2);
+          const centerWeight = 1 - centerDistance * 0.45;
 
-        if (mode === 'speaking') {
-          const sine1 = Math.sin(step * 2 + i * 0.4);
-          const sine2 = Math.cos(step * 1.5 + i * 0.3);
-          const noise = Math.random() * 0.25;
-          const val = (sine1 + sine2 + 2) / 4 + noise;
-          return Math.max(0.12, Math.min(1.0, val * centerWeight));
-        } else {
-          // listening mode: subtle responsive pulse
-          const sine = Math.sin(step * 1.8 + i * 0.5);
-          const noise = Math.random() * 0.2;
-          const val = (sine + 1) / 2 + noise;
-          return Math.max(0.1, Math.min(0.65, val * centerWeight));
-        }
-      });
+          if (mode === 'speaking') {
+            const sine1 = Math.sin(step * 2 + i * 0.4);
+            const sine2 = Math.cos(step * 1.5 + i * 0.3);
+            const noise = Math.random() * 0.25;
+            const val = (sine1 + sine2 + 2) / 4 + noise;
+            return Math.max(0.12, Math.min(1.0, val * centerWeight));
+          } else {
+            // Listening mode: a decorative pulse, not a live microphone waveform.
+            const sine = Math.sin(step * 1.8 + i * 0.5);
+            const noise = Math.random() * 0.2;
+            const val = (sine + 1) / 2 + noise;
+            return Math.max(0.1, Math.min(0.65, val * centerWeight));
+          }
+        });
 
         setScales(newScales);
       }
