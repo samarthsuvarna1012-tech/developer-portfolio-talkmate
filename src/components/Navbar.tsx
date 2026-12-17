@@ -58,7 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, onOpenG
               Samarth Suvarna
             </div>
             <div className="text-[11px] sm:text-xs text-[var(--text-muted)] font-mono mt-0.5 truncate">
-              Full-Stack & AI Systems
+              Student Developer • AI Projects
             </div>
           </div>
         </button>

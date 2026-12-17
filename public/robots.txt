@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: /sitemap.xml
+Sitemap: https://samarth-portfolio-1012.vercel.app/sitemap.xml

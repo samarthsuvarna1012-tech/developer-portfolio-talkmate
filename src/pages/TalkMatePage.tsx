@@ -57,7 +57,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                   && typeof item.content === 'string'
                   && typeof item.timestamp === 'string'
                   && (item.fileData === undefined || (
-                    typeof item.fileData.name === 'string'
+                    item.fileData !== null
+                    && typeof item.fileData === 'object'
+                    && typeof item.fileData.name === 'string'
                     && typeof item.fileData.mimeType === 'string'
                     && typeof item.fileData.data === 'string'
                   ));
