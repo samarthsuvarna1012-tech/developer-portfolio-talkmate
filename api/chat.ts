@@ -6,9 +6,7 @@ const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS = 20;
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
-const MAX_FILE_SIZE_BYTES = 3 * 1024 * 1024;
 const MAX_TOTAL_ATTACHMENT_BYTES = 3 * 1024 * 1024;
-const ALLOWED_FILE_TYPES = new Set(["text/plain", "text/markdown", "application/pdf", "image/jpeg", "image/png", "image/webp"]);
 const requestHistory = new Map<string, number[]>();
 const PORTFOLIO_CONTEXT = [
   "You are assisting visitors to Samarth Suvarna's personal developer portfolio.",
