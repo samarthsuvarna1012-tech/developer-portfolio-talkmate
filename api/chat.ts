@@ -75,20 +75,37 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     return;
   }
 
+  const abortController = new AbortController();
+  response.on?.("close", () => {
+    // A closed response before end() means the visitor disconnected or
+    // cancelled the request. Forward that cancellation to the Gemini SDK.
+    if (!response.writableEnded) abortController.abort();
+  });
+
   try {
     const stream = await getGeminiClient().models.generateContentStream({
       model: "gemini-3.8-flash",
       contents: toGeminiContents(messages),
-      config: { systemInstruction: `${PORTFOLIO_CONTEXT}\n${PERSONA_PROMPTS[personaId]}\nAlways provide helpful, well-structured Markdown responses. TalkMate is a personal AI project, so acknowledge that responses may occasionally be inaccurate when relevant.`, temperature: 0.7 },
+      config: {
+        systemInstruction: `${PORTFOLIO_CONTEXT}\n${PERSONA_PROMPTS[personaId]}\nAlways provide helpful, well-structured Markdown responses. TalkMate is a personal AI project, so acknowledge that responses may occasionally be inaccurate when relevant.`,
+        temperature: 0.7,
+        abortSignal: abortController.signal,
+      },
     });
     response.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     response.setHeader("Cache-Control", "no-cache, no-transform");
     response.setHeader("Connection", "keep-alive");
     response.setHeader("X-Accel-Buffering", "no");
-    for await (const chunk of stream) if (chunk.text) response.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
-    response.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-    response.end();
+    for await (const chunk of stream) {
+      if (abortController.signal.aborted) break;
+      if (chunk.text) response.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
+    }
+    if (!abortController.signal.aborted && !response.writableEnded) {
+      response.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      response.end();
+    }
   } catch (error) {
+    if (abortController.signal.aborted) return;
     const providerStatus = Number((error as { status?: unknown })?.status);
     const statusCode = providerStatus === 429 ? 429 : providerStatus === 401 || providerStatus === 403 ? 503 : 502;
     const publicMessage = statusCode === 429
