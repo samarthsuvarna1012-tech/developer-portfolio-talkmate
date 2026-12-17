@@ -51,7 +51,7 @@ export const WaveformVisualizer: React.FC<WaveformVisualizerProps> = ({
       animId = requestAnimationFrame(animate);
     };
 
-    animate();
+    animate(0);
 
     return () => {
       if (animId) cancelAnimationFrame(animId);
