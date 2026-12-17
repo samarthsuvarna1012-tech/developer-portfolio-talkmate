@@ -387,6 +387,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       const decoder = new TextDecoder();
       let fullContent = '';
       let buffer = '';
+      let receivedDone = false;
       let speechBuffer = '';
 
       const enqueueCompleteSentences = (flush = false) => {
@@ -408,6 +409,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         if (!dataLines.length) return;
         const payload = JSON.parse(dataLines.map((line) => line.slice(5).trimStart()).join('\n'));
         if (payload.error) throw new Error(payload.error);
+        if (payload.done === true) receivedDone = true;
         if (payload.text) {
           fullContent += payload.text;
           speechBuffer += payload.text;
@@ -425,9 +427,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         if (done) break;
       }
       if (buffer.trim()) processFrame(buffer);
-      enqueueCompleteSentences(true);
-
+      if (!receivedDone) throw new Error('The voice response stream ended before completion. Please try again.');
       if (!isActiveRef.current || controller.signal.aborted || requestAbortRef.current !== controller || speechSessionRef.current !== speechSessionId) return;
+      enqueueCompleteSentences(true);
       if (fullContent) {
         conversationMessagesRef.current = [...requestMessages, { role: 'assistant' as const, content: fullContent }].slice(-12);
         if (queuedUtterancesRef.current === 0) setStatus(wantsListeningRef.current ? 'listening' : 'idle');
