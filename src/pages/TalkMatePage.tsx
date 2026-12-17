@@ -252,31 +252,34 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const loadAttachment = (file: File) => {
     const allowedTypes = ['text/plain', 'text/markdown', 'application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
-      showNotice('error', 'Choose a TXT, Markdown, PDF, JPG, PNG, or WebP file.');
+      showNotice('error', 'Choose a TXT, Markdown, PDF, JPG, PNG, or WebP file with a supported file type.');
       return;
     }
-
     if (file.size > 5 * 1024 * 1024) {
       showNotice('error', 'File size exceeds the 5MB limit.');
       return;
     }
 
     const reader = new FileReader();
+    reader.onerror = () => showNotice('error', 'The selected file could not be read. Please try again.');
     reader.onload = () => {
-      const base64String = (reader.result as string).split(',')[1];
-      setAttachedFile({
-        name: file.name,
-        mimeType: file.type || 'text/plain',
-        data: base64String,
-      });
+      if (typeof reader.result !== 'string' || !reader.result.includes(',')) {
+        showNotice('error', 'The selected file could not be read. Please try again.');
+        return;
+      }
+      const base64String = reader.result.split(',')[1];
+      setAttachedFile({ name: file.name, mimeType: file.type, data: base64String });
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) loadAttachment(file);
+    e.target.value = '';
   };
 
   // Drag and drop handlers
@@ -293,37 +296,27 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     e.preventDefault();
     setIsDraggingFile(false);
     const file = e.dataTransfer.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        showNotice('error', 'File size exceeds the 5MB limit.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const base64String = (reader.result as string).split(',')[1];
-        setAttachedFile({
-          name: file.name,
-          mimeType: file.type || 'text/plain',
-          data: base64String,
-        });
-      };
-      reader.readAsDataURL(file);
-    }
+    if (file) loadAttachment(file);
   };
 
-  const handleSendMessage = async (customPrompt?: string) => {
-    const textToSend = customPrompt || inputContent;
-    if ((!textToSend.trim() && !attachedFile) || isLoading) return;
+  const handleSendMessage = async (
+    customPrompt?: string,
+    historyOverride?: Message[],
+    fileOverride?: Message['fileData'],
+  ) => {
+    const baseMessages = historyOverride ?? messages;
+    const textToSend = customPrompt ?? inputContent;
+    if ((!textToSend.trim() && !attachedFile && !fileOverride) || isLoading) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
       content: textToSend,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      fileData: attachedFile || undefined,
+      fileData: attachedFile || fileOverride || undefined,
     };
 
-    const updatedMessages = [...messages, userMessage];
+    const updatedMessages = [...baseMessages, userMessage];
     updateActiveSessionMessages(updatedMessages);
     setInputContent('');
     setAttachedFile(null);
@@ -342,10 +335,12 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     updateActiveSessionMessages(withStreamingAssistant);
 
     try {
+      // Send only the newly attached file. Earlier attachments remain visible in local history
+      // but are not repeatedly uploaded with every subsequent message.
       const historyForApi = updatedMessages.map((m) => ({
         role: m.role,
         content: m.content,
-        fileData: m.fileData,
+        fileData: m.id === userMessage.id ? m.fileData : undefined,
       }));
 
       const response = await fetch('/api/chat', {
@@ -363,44 +358,33 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       }
 
       const reader = response.body?.getReader();
+      if (!reader) throw new Error('The chat stream was unavailable. Please try again.');
       const decoder = new TextDecoder();
       let accumulatedText = '';
+      let buffer = '';
 
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split('\n');
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.slice(6));
-                if (data.text) {
-                  accumulatedText += data.text;
-                  setSessions((prev) =>
-                    prev.map((s) => {
-                      if (s.id === activeSessionId) {
-                        return {
-                          ...s,
-                          messages: s.messages.map((msg) =>
-                            msg.id === assistantMsgId ? { ...msg, content: accumulatedText } : msg
-                          ),
-                        };
-                      }
-                      return s;
-                    })
-                  );
-                }
-              } catch (e) {
-                // Ignore SSE parse frame errors
-              }
-            }
-          }
+      const processFrame = (frame: string) => {
+        const dataLines = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'));
+        if (!dataLines.length) return;
+        const payload = JSON.parse(dataLines.map((line) => line.slice(5).trimStart()).join('\n'));
+        if (payload.error) throw new Error(payload.error);
+        if (payload.text) {
+          accumulatedText += payload.text;
+          setSessions((prev) => prev.map((s) => s.id === activeSessionId
+            ? { ...s, messages: s.messages.map((msg) => msg.id === assistantMsgId ? { ...msg, content: accumulatedText } : msg) }
+            : s));
         }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) processFrame(frame);
+        if (done) break;
       }
+      if (buffer.trim()) processFrame(buffer);
 
       setSessions((prev) =>
         prev.map((s) => {
@@ -443,13 +427,11 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
   // Regenerate/Retry last message
   const handleRetryLastMessage = () => {
-    const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
-    if (lastUserMsg) {
-      // Remove last assistant response if exists
-      const trimmed = messages.filter((m, idx) => !(idx === messages.length - 1 && m.role === 'assistant'));
-      updateActiveSessionMessages(trimmed);
-      handleSendMessage(lastUserMsg.content);
-    }
+    const lastUserIndex = messages.map((message) => message.role).lastIndexOf('user');
+    if (lastUserIndex < 0 || isLoading) return;
+    const lastUserMessage = messages[lastUserIndex];
+    const historyBeforeLastPrompt = messages.slice(0, lastUserIndex);
+    void handleSendMessage(lastUserMessage.content, historyBeforeLastPrompt, lastUserMessage.fileData);
   };
 
   const copyToClipboard = async (text: string, id: string) => {
@@ -1143,6 +1125,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                       key={s.id}
                       onClick={() => {
                         setActiveSessionId(s.id);
+                        setSelectedPersona(AI_PERSONAS.find((persona) => persona.id === s.personaId) || AI_PERSONAS[0]);
                         setSessionDrawerOpen(false);
                       }}
                       className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex items-center justify-between gap-2 group ${
@@ -1230,6 +1213,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                     key={persona.id}
                     onClick={() => {
                       setSelectedPersona(persona);
+                      setSessions((prev) => prev.map((session) =>
+                        session.id === activeSessionId ? { ...session, personaId: persona.id } : session
+                      ));
                       setActiveModal(null);
                     }}
                     className={`w-full p-4 rounded-xl text-left transition-all border flex items-start justify-between gap-3 ${

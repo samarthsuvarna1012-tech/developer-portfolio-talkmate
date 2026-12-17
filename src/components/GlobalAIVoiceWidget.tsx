@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bot, Mic, MicOff, Volume2, VolumeX, X, Activity, Sparkles, Square, RefreshCw } from 'lucide-react';
+import { Bot, Mic, MicOff, X, Activity, RefreshCw } from 'lucide-react';
 
 interface GlobalAIVoiceWidgetProps {
   isActive: boolean;
@@ -10,12 +10,15 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const [status, setStatus] = useState<'idle' | 'listening' | 'thinking' | 'speaking'>('idle');
   const [transcript, setTranscript] = useState('');
   const [lastAnswer, setLastAnswer] = useState('');
-  const [speechEnabled, setSpeechEnabled] = useState(true);
-
+  const statusRef = useRef(status);
+  const isActiveRef = useRef(isActive);
   const recognitionRef = useRef<any>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Initialize Speech Recognition
+  useEffect(() => { statusRef.current = status; }, [status]);
+  useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
+
+  // Initialize Speech Recognition once; changing UI status must not destroy the recognizer.
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -55,13 +58,13 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
         recognition.onerror = (err: any) => {
           console.warn('Voice recognition error:', err);
-          if (status === 'listening') {
+          if (statusRef.current === 'listening') {
             setStatus('idle');
           }
         };
 
         recognition.onend = () => {
-          if (status === 'listening') {
+          if (statusRef.current === 'listening') {
             setStatus('idle');
           }
         };
@@ -77,7 +80,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       }
       window.speechSynthesis?.cancel();
     };
-  }, [status]);
+  }, []);
 
   // Handle widget activation state
   useEffect(() => {
@@ -142,7 +145,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       setStatus('idle');
       if (onComplete) onComplete();
       // Resume listening after speaking if still active
-      if (isActive) {
+      if (isActiveRef.current) {
         setTimeout(() => startListening(), 500);
       }
     };
@@ -249,7 +252,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
                 if (status === 'speaking') {
                   window.speechSynthesis?.cancel();
                   setStatus('idle');
-                } else if (status === 'listening') {
+                } else if (statusRef.current === 'listening') {
                   stopListening();
                   setStatus('idle');
                 } else {
