@@ -6,6 +6,7 @@ const MAX_REQUESTS = 20;
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
 const MAX_FILE_SIZE_BYTES = 3 * 1024 * 1024;
+const MAX_TOTAL_ATTACHMENT_BYTES = 3 * 1024 * 1024;
 const ALLOWED_FILE_TYPES = new Set(["text/plain", "text/markdown", "application/pdf", "image/jpeg", "image/png", "image/webp"]);
 const requestHistory = new Map<string, number[]>();
 const PORTFOLIO_CONTEXT = [
@@ -38,18 +39,25 @@ function getGeminiClient(): GoogleGenAI {
   }
   return aiClient;
 }
+
 function isValidFileData(fileData: unknown): fileData is FileData {
   if (!fileData || typeof fileData !== "object") return false;
   const { mimeType, data } = fileData as Partial<FileData>;
-  return typeof mimeType === "string" && ALLOWED_FILE_TYPES.has(mimeType) && typeof data === "string"
-    && /^[A-Za-z0-9+/]+={0,2}$/.test(data) && Buffer.byteLength(data, "base64") <= MAX_FILE_SIZE_BYTES;
+  if (typeof mimeType !== "string" || !ALLOWED_FILE_TYPES.has(mimeType) || typeof data !== "string") return false;
+  // Buffer.from(..., "base64") is permissive; round-tripping rejects malformed
+  // encodings instead of silently decoding truncated or ambiguous data.
+  if (data.length === 0 || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return false;
+  const decoded = Buffer.from(data, "base64");
+  return decoded.toString("base64") === data && decoded.byteLength <= MAX_FILE_SIZE_BYTES;
 }
+
 function isValidMessage(message: unknown): message is ChatMessage {
   if (!message || typeof message !== "object") return false;
   const value = message as Partial<ChatMessage>;
   return (value.role === "user" || value.role === "assistant") && typeof value.content === "string"
     && value.content.length <= MAX_MESSAGE_LENGTH && (value.fileData === undefined || isValidFileData(value.fileData));
 }
+
 function toGeminiContents(messages: ChatMessage[]): Content[] {
   return messages.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
@@ -64,7 +72,17 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   if (messages.length === 0 || messages.length > MAX_MESSAGES) { response.status(400).json({ error: `Send between 1 and ${MAX_MESSAGES} messages.` }); return; }
   if (typeof personaId !== "string" || !PERSONA_PROMPTS[personaId]) { response.status(400).json({ error: "Invalid persona." }); return; }
   if (!messages.every(isValidMessage)) { response.status(400).json({ error: `Each message and attachment must be valid; text is limited to ${MAX_MESSAGE_LENGTH} characters.` }); return; }
-  if (isRateLimited(requestHistory, getClientIp(request), WINDOW_MS, MAX_REQUESTS)) { response.status(429).json({ error: "Too many chat requests. Please wait a few minutes and try again." }); return; }
+
+  const totalAttachmentBytes = messages.reduce((total, message) => total + (message.fileData ? Buffer.byteLength(message.fileData.data, "base64") : 0), 0);
+  if (totalAttachmentBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+    response.status(413).json({ error: "Attachments are limited to 3 MB combined per chat request." });
+    return;
+  }
+  if (isRateLimited(requestHistory, getClientIp(request), WINDOW_MS, MAX_REQUESTS)) {
+    response.status(429).json({ error: "Too many chat requests. Please wait a few minutes and try again." });
+    return;
+  }
+
   try {
     const stream = await getGeminiClient().models.generateContentStream({
       model: "gemini-3.8-flash",
@@ -79,9 +97,13 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     response.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     response.end();
   } catch (error) {
+    const providerStatus = Number((error as { status?: unknown })?.status);
+    const statusCode = providerStatus === 429 ? 429 : providerStatus === 401 || providerStatus === 403 ? 503 : 502;
+    const publicMessage = statusCode === 429
+      ? "The AI service is rate-limited. Please wait before trying again."
+      : "The AI service could not complete your request. Please try again later.";
     console.error("Chat request failed:", error);
-    const safeMessage = "TalkMate could not complete the request. Please try again in a moment.";
-    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: safeMessage })}\n\n`); response.end(); return; }
-    response.status(500).json({ error: safeMessage });
+    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: publicMessage })}\n\n`); response.end(); return; }
+    response.status(statusCode).json({ error: publicMessage });
   }
 }
