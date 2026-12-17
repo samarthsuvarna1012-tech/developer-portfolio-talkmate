@@ -5,7 +5,8 @@ const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS = 20;
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_SIZE_BYTES = 3 * 1024 * 1024;
+const MAX_TOTAL_ATTACHMENT_BYTES = 3 * 1024 * 1024;
 const ALLOWED_FILE_TYPES = new Set(["text/plain", "text/markdown", "application/pdf", "image/jpeg", "image/png", "image/webp"]);
 const requestHistory = new Map<string, number[]>();
 const PERSONA_PROMPTS: Record<string, string> = {
@@ -56,6 +57,11 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   if (messages.length === 0 || messages.length > MAX_MESSAGES) { response.status(400).json({ error: `Send between 1 and ${MAX_MESSAGES} messages.` }); return; }
   if (typeof personaId !== "string" || !PERSONA_PROMPTS[personaId]) { response.status(400).json({ error: "Invalid persona." }); return; }
   if (!messages.every(isValidMessage)) { response.status(400).json({ error: `Each message and attachment must be valid; text is limited to ${MAX_MESSAGE_LENGTH} characters.` }); return; }
+  const totalAttachmentBytes = messages.reduce((total, message) => total + (message.fileData ? Buffer.byteLength(message.fileData.data, "base64") : 0), 0);
+  if (totalAttachmentBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+    response.status(413).json({ error: "Attachments are limited to 3 MB combined per chat request." });
+    return;
+  }
   if (isRateLimited(requestHistory, getClientIp(request), WINDOW_MS, MAX_REQUESTS)) { response.status(429).json({ error: "Too many chat requests. Please wait a few minutes and try again." }); return; }
   try {
     const stream = await getGeminiClient().models.generateContentStream({
@@ -71,9 +77,13 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     response.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     response.end();
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to process AI request";
+    const providerStatus = Number((error as { status?: unknown })?.status);
+    const statusCode = providerStatus === 429 ? 429 : providerStatus === 401 || providerStatus === 403 ? 503 : 502;
+    const publicMessage = statusCode === 429
+      ? "The AI service is rate-limited. Please wait before trying again."
+      : "The AI service could not complete your request. Please try again later.";
     console.error("Chat request failed:", error);
-    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: message })}\n\n`); response.end(); return; }
-    response.status(500).json({ error: message });
+    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: publicMessage })}\n\n`); response.end(); return; }
+    response.status(statusCode).json({ error: publicMessage });
   }
 }
