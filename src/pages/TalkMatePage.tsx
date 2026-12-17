@@ -110,11 +110,16 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
   const chatAbortControllerRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
 
   // Stop an in-flight network request when TalkMate is unmounted.
-  useEffect(() => () => {
-    chatAbortControllerRef.current?.abort();
-    chatAbortControllerRef.current = null;
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      chatAbortControllerRef.current?.abort();
+      chatAbortControllerRef.current = null;
+    };
   }, []);
 
   // Sync session changes to LocalStorage
@@ -481,7 +486,21 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         })
       );
     } catch (error: any) {
-      if (requestController.signal.aborted || error?.name === 'AbortError') return;
+      if (requestController.signal.aborted || error?.name === 'AbortError') {
+        // A session switch cancels its request. Clear the old session's
+        // streaming placeholder so it does not remain stuck when revisited.
+        if (isMountedRef.current) {
+          setSessions((prev) => prev.map((session) => session.id === activeSessionId
+            ? {
+                ...session,
+                messages: session.messages.map((message) => message.id === assistantMsgId
+                  ? { ...message, content: message.content || 'Response cancelled. You can retry this message.', isStreaming: false }
+                  : message),
+              }
+            : session));
+        }
+        return;
+      }
       console.error('Chat error:', error);
       setSessions((prev) =>
         prev.map((s) => {
