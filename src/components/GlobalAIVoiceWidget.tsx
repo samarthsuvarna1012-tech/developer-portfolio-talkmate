@@ -63,7 +63,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             const segment = String(result?.[0]?.transcript || '').trim();
             if (!segment) continue;
 
-            const normalizedSegment = segment.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+      .replace(/\s+/g, ' ')
             const normalizedSpokenText = assistantSpeechTextRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
             const spokenWords = normalizedSpokenText.split(' ').filter((word) => word.length > 2);
             const segmentWords = normalizedSegment.split(' ').filter((word) => word.length > 2);
@@ -94,6 +94,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           // A user's new speech can interrupt playback or cancel a stale answer,
           // while the recognizer itself remains active.
           if (heardUserSpeech && statusRef.current === 'speaking') {
+            requestAbortRef.current?.abort();
+            requestAbortRef.current = null;
             speechSessionRef.current += 1;
             queuedUtterancesRef.current = 0;
             window.speechSynthesis?.cancel();
@@ -274,8 +276,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     if (typeof window === 'undefined' || !window.speechSynthesis || sessionId !== speechSessionRef.current) return;
 
     const cleanText = text
-      .replace(/[*_#`~\\[\\]]/g, '')
-      .replace(/https?:\\/\\/\\S+/g, 'link')
+      .replace(/[*_#`~\[\]]/g, '')
+      .replace(/https?:\/\/\S+/g, 'link')
       .replace(/\\s+/g, ' ')
       .trim();
     if (!cleanText) return;
@@ -363,7 +365,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       let speechBuffer = '';
 
       const enqueueCompleteSentences = (flush = false) => {
-        const matches = speechBuffer.match(/[\\s\\S]*?[.!?]+(?=\\s|$)/g) ?? [];
+        const matches = speechBuffer.match(/[\s\S]*?[.!?]+(?=\s|$)/g) ?? [];
         let consumed = 0;
         for (const sentence of matches) {
           consumed += sentence.length;
@@ -457,7 +459,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           <div className="flex items-center gap-1">
             <button
               onClick={() => {
-                if (statusRef.current === 'listening') {
+                if (wantsListeningRef.current) {
+                  stopListening();
+                  setStatus('idle');
                   stopListening();
                   setStatus('idle');
                 } else {
@@ -467,7 +471,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
               title={status === 'listening' ? 'Stop Listening' : status === 'thinking' || status === 'speaking' ? 'Interrupt and listen' : 'Start Listening'}
             >
-              {status === 'listening' ? <Mic className="w-3.5 h-3.5 text-cyan-400 animate-pulse" /> : <MicOff className="w-3.5 h-3.5" />}
+              {wantsListeningRef.current ? <Mic className="w-3.5 h-3.5 text-cyan-400 animate-pulse" /> : <MicOff className="w-3.5 h-3.5" />}
             </button>
 
             <button
