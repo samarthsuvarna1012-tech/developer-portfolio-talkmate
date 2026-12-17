@@ -422,7 +422,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
       if (!isActiveRef.current || controller.signal.aborted || requestAbortRef.current !== controller || speechSessionRef.current !== speechSessionId) return;
       if (fullContent) {
-        conversationMessagesRef.current = [...requestMessages, { role: 'assistant', content: fullContent }].slice(-12);
+        conversationMessagesRef.current = [...requestMessages, { role: 'assistant' as const, content: fullContent }].slice(-12);
         if (queuedUtterancesRef.current === 0) setStatus(wantsListeningRef.current ? 'listening' : 'idle');
       } else {
         setStatus('idle');
