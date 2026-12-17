@@ -173,7 +173,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [{ role: 'user', content: queryText }],
+          messages: [{ role: 'user', content: queryText.slice(0, 4_000) }],
           personaId: 'friendly-companion',
         }),
       });

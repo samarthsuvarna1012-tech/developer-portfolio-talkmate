@@ -14,7 +14,7 @@ const PORTFOLIO_CONTEXT = [
   "TalkMate is the AI assistant integrated into this portfolio. CodeMaker AI is a separate software-engineering workspace in active development; its redesigned workspace is not yet confirmed live on the public production URL.",
   "EVOLVEX is an experimental concept, not a finished production product.",
   "Do not describe discontinued projects as active, and do not invent Samarth's experience, credentials, awards, deployments, or technical capabilities. If a portfolio detail is not provided here, say you do not have that information.",
-].join("\\n");
+].join("\n");
 
 const PERSONA_PROMPTS: Record<string, string> = {
   "tech-mentor": "You are TalkMate AI acting as a student-focused tech mentor. Explain technical ideas clearly, share practical implementation advice, and help visitors understand how a React frontend and Vercel serverless API work together.",
@@ -67,9 +67,9 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   if (isRateLimited(requestHistory, getClientIp(request), WINDOW_MS, MAX_REQUESTS)) { response.status(429).json({ error: "Too many chat requests. Please wait a few minutes and try again." }); return; }
   try {
     const stream = await getGeminiClient().models.generateContentStream({
-      model: "gemini-3.5-flash",
+      model: "gemini-3.8-flash",
       contents: toGeminiContents(messages),
-      config: { systemInstruction: `${PERSONA_PROMPTS[personaId]}\nAlways provide helpful, well-structured Markdown responses. TalkMate is a personal AI project, so acknowledge that responses may occasionally be inaccurate when relevant.`, temperature: 0.7 },
+      config: { systemInstruction: `${PORTFOLIO_CONTEXT}\n${PERSONA_PROMPTS[personaId]}\nAlways provide helpful, well-structured Markdown responses. TalkMate is a personal AI project, so acknowledge that responses may occasionally be inaccurate when relevant.`, temperature: 0.7 },
     });
     response.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     response.setHeader("Cache-Control", "no-cache, no-transform");

@@ -343,10 +343,11 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     updateActiveSessionMessages(withStreamingAssistant);
 
     try {
-      // Keep the most recent attachment in model context for follow-up questions, while
-      // avoiding repeated uploads of every older file in a long conversation.
-      const latestAttachment = [...updatedMessages].reverse().find((message) => message.fileData?.data);
-      const historyForApi = updatedMessages.map((m) => ({
+      // Keep the most recent 20 messages within the API contract. Retain the latest
+      // attachment for follow-up questions without resending older files.
+      const recentMessages = updatedMessages.slice(-20);
+      const latestAttachment = [...recentMessages].reverse().find((message) => message.fileData?.data);
+      const historyForApi = recentMessages.map((m) => ({
         role: m.role,
         content: m.content,
         fileData: m.id === latestAttachment?.id ? m.fileData : undefined,
@@ -960,6 +961,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                   </button>
 
                   <textarea
+                    maxLength={4000}
                     value={inputContent}
                     onChange={(e) => setInputContent(e.target.value)}
                     onKeyDown={(e) => {
