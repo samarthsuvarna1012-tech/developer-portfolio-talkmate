@@ -28,7 +28,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         const recognition = new SpeechRecognition();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.lang = 'en-US';
+        recognition.lang = navigator.language || 'en-US';
 
         recognition.onresult = (event: any) => {
           let interim = '';
@@ -83,7 +83,12 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       requestAbortRef.current?.abort();
       requestAbortRef.current = null;
       if (recognitionRef.current) {
-        try { recognitionRef.current.stop(); } catch (e) {}
+        const recognition = recognitionRef.current;
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        try { recognition.stop(); } catch (e) {}
+        recognitionRef.current = null;
       }
       window.speechSynthesis?.cancel();
     };
