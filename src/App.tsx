@@ -44,6 +44,27 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Keep the standalone TalkMate route's search and social metadata distinct
+  // from the one-page portfolio while preserving a single canonical URL for sections.
+  useEffect(() => {
+    const isTalkMate = currentPath === '/talkmate';
+    const origin = 'https://developer-portfolio-talkmate.vercel.app';
+    const title = isTalkMate ? 'TalkMate AI | Samarth Suvarna' : 'Samarth Suvarna | Developer Portfolio';
+    const description = isTalkMate
+      ? 'Explore TalkMate AI, the portfolio assistant with streaming chat, multiple personas, voice interaction, and supported file uploads.'
+      : 'Samarth Suvarna’s student developer portfolio featuring React and TypeScript projects, project highlights, and the TalkMate AI assistant.';
+    const canonicalUrl = `${origin}${isTalkMate ? '/talkmate' : '/'}`;
+
+    document.title = title;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', title);
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', description);
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', canonicalUrl);
+    document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title);
+    document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', description);
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', canonicalUrl);
+  }, [currentPath]);
+
   // Restore direct section links such as /about and /projects after a full page load.
   useEffect(() => {
     const path = window.location.pathname;
