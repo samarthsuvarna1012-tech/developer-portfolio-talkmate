@@ -27,7 +27,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   // Keep recognition alive during playback so the user can naturally barge in.
   const pendingFinalTranscriptRef = useRef('');
   const pendingInterimTranscriptRef = useRef('');
-  const processedFinalIndexesRef = useRef<Set<number>>(new Set());
+  const lastProcessedFinalIndexRef = useRef(-1);
   const currentSpeechChunkRef = useRef('');
   const recognitionRunningRef = useRef(false);
   const speechSessionRef = useRef(0);
@@ -48,7 +48,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
         recognition.onstart = () => {
           recognitionRunningRef.current = true;
-          processedFinalIndexesRef.current.clear();
+          lastProcessedFinalIndexRef.current = -1;
         };
 
         recognition.onresult = (event: any) => {
@@ -75,8 +75,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
               && (exactAssistantEcho || (segmentWords.length >= 3 && overlap >= 0.8));
 
             if (result.isFinal) {
-              if (processedFinalIndexesRef.current.has(i)) continue;
-              processedFinalIndexesRef.current.add(i);
+              if (i <= lastProcessedFinalIndexRef.current) continue;
+              lastProcessedFinalIndexRef.current = i;
               if (!likelyAssistantEcho) {
                 pendingFinalTranscriptRef.current = `${pendingFinalTranscriptRef.current} ${segment}`.trim();
                 heardUserSpeech = true;
