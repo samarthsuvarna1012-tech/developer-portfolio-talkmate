@@ -24,6 +24,12 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   // Keep a short, in-memory conversation for natural follow-up questions.
   // It is intentionally not persisted to localStorage or sent to analytics.
   const conversationMessagesRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
+  // Keep recognition alive during playback so the user can naturally barge in.
+  const pendingFinalTranscriptRef = useRef('');
+  const pendingInterimTranscriptRef = useRef('');
+  const processedFinalIndexesRef = useRef<Set<number>>(new Set());
+  const assistantSpeechTextRef = useRef('');
+  const recognitionRunningRef = useRef(false);
 
   useEffect(() => { statusRef.current = status; }, [status]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
@@ -38,35 +44,72 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         recognition.interimResults = true;
         recognition.lang = navigator.language || 'en-US';
 
+        recognition.onstart = () => {
+          recognitionRunningRef.current = true;
+          processedFinalIndexesRef.current.clear();
+        };
+
         recognition.onresult = (event: any) => {
           recognitionRetryCountRef.current = 0;
           let interim = '';
-          let final = '';
+          let heardUserSpeech = false;
 
-          // Rebuild the complete utterance: resultIndex only marks changed results,
-          // so starting there can drop earlier finalized words from the same phrase.
-          for (let i = 0; i < event.results.length; ++i) {
-            if (event.results[i].isFinal) {
-              final += event.results[i][0].transcript;
-            } else {
-              interim += event.results[i][0].transcript;
+          // Consume only changed results. Final segments are remembered by index so
+          // continuous recognition does not append the same words repeatedly.
+          for (let i = event.resultIndex ?? 0; i < event.results.length; ++i) {
+            const result = event.results[i];
+            const segment = String(result?.[0]?.transcript || '').trim();
+            if (!segment) continue;
+
+            const normalizedSegment = segment.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+            const spokenWords = assistantSpeechTextRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((word) => word.length > 2);
+            const segmentWords = normalizedSegment.split(' ').filter((word) => word.length > 2);
+            const overlap = segmentWords.length
+              ? segmentWords.filter((word) => spokenWords.includes(word)).length / segmentWords.length
+              : 0;
+            const likelyAssistantEcho = statusRef.current === 'speaking'
+              && segmentWords.length >= 3
+              && overlap >= 0.8;
+
+            if (result.isFinal) {
+              if (processedFinalIndexesRef.current.has(i)) continue;
+              processedFinalIndexesRef.current.add(i);
+              if (!likelyAssistantEcho) {
+                pendingFinalTranscriptRef.current = `${pendingFinalTranscriptRef.current} ${segment}`.trim();
+                heardUserSpeech = true;
+              }
+            } else if (!likelyAssistantEcho) {
+              interim = `${interim} ${segment}`.trim();
+              heardUserSpeech = true;
             }
           }
 
-          const currentText = `${final} ${interim}`.trim();
-          if (currentText.trim()) {
-            setTranscript(currentText);
+          pendingInterimTranscriptRef.current = interim;
+          const currentText = `${pendingFinalTranscriptRef.current} ${pendingInterimTranscriptRef.current}`.trim();
+          if (!currentText) return;
 
-            // Submit quickly after speech stops; each new recognition result resets this debounce.
-            if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-            silenceTimerRef.current = setTimeout(() => {
-              const queryToSend = currentText.trim();
-              if (queryToSend && statusRef.current !== 'thinking' && isActiveRef.current) {
-                stopListening();
-                handleQueryAndSpeak(queryToSend);
-              }
-            }, 600);
+          // A user's new speech can interrupt playback or cancel a stale answer,
+          // while the recognizer itself remains active.
+          if (heardUserSpeech && statusRef.current === 'speaking') {
+            window.speechSynthesis?.cancel();
+            assistantSpeechTextRef.current = '';
+            setStatus('listening');
+          } else if (heardUserSpeech && statusRef.current === 'thinking') {
+            requestAbortRef.current?.abort();
+            requestAbortRef.current = null;
+            setStatus('listening');
           }
+
+          setTranscript(currentText);
+          if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = setTimeout(() => {
+            const queryToSend = `${pendingFinalTranscriptRef.current} ${pendingInterimTranscriptRef.current}`.trim();
+            if (!queryToSend || !isActiveRef.current || statusRef.current === 'thinking') return;
+            pendingFinalTranscriptRef.current = '';
+            pendingInterimTranscriptRef.current = '';
+            setTranscript(queryToSend);
+            handleQueryAndSpeak(queryToSend);
+          }, 600);
         };
 
         recognition.onerror = (err: any) => {
@@ -85,6 +128,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         };
 
         recognition.onend = () => {
+          recognitionRunningRef.current = false;
           if (!wantsListeningRef.current || !isActiveRef.current) return;
           // Browsers may end a continuous recognition session after silence or a
           // transient service interruption. Retry a few times instead of silently
@@ -140,9 +184,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       // Speak initial greeting
       const greeting = "Hi there! I am Samarth's AI voice assistant. Ask me anything out loud!";
       setLastAnswer(greeting);
-      speakText(greeting, () => {
-        startListening();
-      });
+      startListening();
+      speakText(greeting);
     } else {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
@@ -171,6 +214,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     requestAbortRef.current?.abort();
     requestAbortRef.current = null;
     window.speechSynthesis?.cancel();
+    assistantSpeechTextRef.current = '';
     wantsListeningRef.current = true;
     setVoiceError('');
     recognitionRetryCountRef.current = 0;
@@ -178,7 +222,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     try {
       window.speechSynthesis?.cancel();
       setTranscript('');
-      recognitionRef.current.start();
+      if (!recognitionRunningRef.current) recognitionRef.current.start();
       setStatus('listening');
     } catch (error) {
       console.warn('Could not start voice recognition:', error);
@@ -190,6 +234,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
   const stopListening = () => {
     wantsListeningRef.current = false;
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    pendingFinalTranscriptRef.current = '';
+    pendingInterimTranscriptRef.current = '';
     if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
     recognitionRetryRef.current = null;
     if (recognitionRef.current) {
@@ -208,6 +255,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
     stopListening();
     window.speechSynthesis?.cancel();
+    assistantSpeechTextRef.current = '';
     handleQueryAndSpeak(query);
   };
 
@@ -220,6 +268,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     }
 
     window.speechSynthesis.cancel();
+    assistantSpeechTextRef.current = text;
 
     // Clean text for natural speech synthesis
     const cleanText = text
@@ -235,16 +284,13 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
     utterance.onstart = () => setStatus('speaking');
     utterance.onend = () => {
-      setStatus('idle');
-      if (onComplete) {
-        onComplete();
-      } else if (isActiveRef.current) {
-        if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
-        resumeTimerRef.current = setTimeout(() => startListening(), 500);
-      }
+      assistantSpeechTextRef.current = '';
+      setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
+      if (onComplete) onComplete();
     };
     utterance.onerror = (event) => {
-      setStatus('idle');
+      assistantSpeechTextRef.current = '';
+      setStatus(wantsListeningRef.current && isActiveRef.current ? 'listening' : 'idle');
       setVoiceError(event.error === 'not-allowed'
         ? 'Browser blocked voice playback. Check your sound and autoplay permissions.'
         : 'I could not play the spoken response. The text answer is still available above.');
@@ -351,7 +397,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
                 <Activity className="w-3 h-3 animate-pulse" />
                 {status === 'listening' && 'Listening out loud...'}
                 {status === 'thinking' && 'Processing answer...'}
-                {status === 'speaking' && 'Speaking out loud...'}
+                {status === 'speaking' && (wantsListeningRef.current ? 'Speaking — still listening...' : 'Speaking out loud...')}
                 {status === 'idle' && 'Voice Agent Active'}
               </div>
             </div>
@@ -389,6 +435,13 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             <div className="flex items-center gap-2 text-cyan-300 animate-pulse font-mono">
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
               <span>{transcript ? `"${transcript}"` : 'Listening... Speak your question!'}</span>
+            </div>
+          )}
+
+          {status === 'speaking' && wantsListeningRef.current && (
+            <div className="flex items-center gap-2 text-cyan-300 font-mono">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+              <span>I'm speaking, but you can interrupt me anytime.</span>
             </div>
           )}
 
