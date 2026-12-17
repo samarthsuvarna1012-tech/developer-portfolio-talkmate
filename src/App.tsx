@@ -44,6 +44,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Restore direct section links such as /about and /projects after a full page load.
+  useEffect(() => {
+    const path = window.location.pathname;
+    if (path === '/' || path === '/talkmate') return;
+    const sectionId = path.slice(1);
+    const section = document.getElementById(sectionId);
+    if (!section) return;
+    isNavigatingRef.current = true;
+    window.requestAnimationFrame(() => {
+      section.scrollIntoView({ behavior: 'auto' });
+      isNavigatingRef.current = false;
+    });
+  }, []);
+
   // Scroll spy to update active location in header and URL as user scrolls
   useEffect(() => {
     if (currentPath === '/talkmate') return;
@@ -159,10 +173,7 @@ export default function App() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
-              <HomeSection 
-                onNavigate={navigateTo} 
-                onOpenGlobalAgent={() => setIsVoiceAgentActive(!isVoiceAgentActive)} 
-              />
+              <HomeSection onNavigate={navigateTo} />
               <AboutSection />
               <ProjectsSection onNavigate={navigateTo} />
               <ContactSection />

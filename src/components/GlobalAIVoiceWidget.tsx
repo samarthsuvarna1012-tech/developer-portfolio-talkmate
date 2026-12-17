@@ -13,7 +13,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const statusRef = useRef(status);
   const isActiveRef = useRef(isActive);
   const recognitionRef = useRef<any>(null);
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => { statusRef.current = status; }, [status]);
   useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
@@ -48,7 +49,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
             silenceTimerRef.current = setTimeout(() => {
               const queryToSend = currentText.trim();
-              if (queryToSend && status !== 'thinking') {
+              if (queryToSend && statusRef.current !== 'thinking' && isActiveRef.current) {
                 stopListening();
                 handleQueryAndSpeak(queryToSend);
               }
@@ -75,6 +76,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
     return () => {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
       if (recognitionRef.current) {
         try { recognitionRef.current.stop(); } catch (e) {}
       }
@@ -92,6 +94,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         startListening();
       });
     } else {
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
       stopListening();
       window.speechSynthesis?.cancel();
       setStatus('idle');
@@ -124,7 +128,11 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   };
 
   const speakText = (text: string, onComplete?: () => void) => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+      if (onComplete) onComplete();
+      else setStatus('idle');
+      return;
+    }
 
     window.speechSynthesis.cancel();
 
@@ -143,10 +151,11 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     utterance.onstart = () => setStatus('speaking');
     utterance.onend = () => {
       setStatus('idle');
-      if (onComplete) onComplete();
-      // Resume listening after speaking if still active
-      if (isActiveRef.current) {
-        setTimeout(() => startListening(), 500);
+      if (onComplete) {
+        onComplete();
+      } else if (isActiveRef.current) {
+        if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+        resumeTimerRef.current = setTimeout(() => startListening(), 500);
       }
     };
     utterance.onerror = () => setStatus('idle');
@@ -171,32 +180,31 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       if (!response.ok) throw new Error('Failed to fetch AI response');
 
       const reader = response.body?.getReader();
+      if (!reader) throw new Error('The voice response stream was unavailable.');
       const decoder = new TextDecoder();
       let fullContent = '';
+      let buffer = '';
 
-      if (reader) {
-        let buffer = '';
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.replace('data: ', ''));
-                if (data.text) {
-                  fullContent += data.text;
-                  setLastAnswer(fullContent);
-                }
-              } catch (e) {}
-            }
-          }
+      const processFrame = (frame: string) => {
+        const dataLines = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'));
+        if (!dataLines.length) return;
+        const payload = JSON.parse(dataLines.map((line) => line.slice(5).trimStart()).join('\n'));
+        if (payload.error) throw new Error(payload.error);
+        if (payload.text) {
+          fullContent += payload.text;
+          setLastAnswer(fullContent);
         }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) processFrame(frame);
+        if (done) break;
       }
+      if (buffer.trim()) processFrame(buffer);
 
       if (fullContent) {
         speakText(fullContent);
