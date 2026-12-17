@@ -262,8 +262,8 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      showNotice('error', 'File size exceeds the 5MB limit.');
+    if (file.size > 3 * 1024 * 1024) {
+      showNotice('error', 'File size exceeds the 3MB limit.');
       return;
     }
 
@@ -294,8 +294,13 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     setIsDraggingFile(false);
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        showNotice('error', 'File size exceeds the 5MB limit.');
+      const allowedTypes = ['text/plain', 'text/markdown', 'application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        showNotice('error', 'Choose a TXT, Markdown, PDF, JPG, PNG, or WebP file.');
+        return;
+      }
+      if (file.size > 3 * 1024 * 1024) {
+        showNotice('error', 'File size exceeds the 3MB limit.');
         return;
       }
       const reader = new FileReader();
@@ -345,7 +350,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       const historyForApi = updatedMessages.map((m) => ({
         role: m.role,
         content: m.content,
-        fileData: m.fileData,
+        // Send only the current message's attachment to keep the serverless
+        // request within its payload limit; earlier text history is preserved.
+        fileData: m.id === userMessage.id ? m.fileData : undefined,
       }));
 
       const response = await fetch('/api/chat', {
@@ -731,7 +738,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 <div className="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 border-2 border-dashed border-cyan-400 text-center space-y-3">
                   <UploadCloud className="w-12 h-12 text-cyan-400 animate-bounce" />
                   <p className="text-lg font-bold text-slate-100">Drop your file here</p>
-                  <p className="text-xs text-slate-400 max-w-xs">Supports text files, code snippets, images, and documents up to 5MB.</p>
+                  <p className="text-xs text-slate-400 max-w-xs">Supports text files, code snippets, images, and documents up to 3MB.</p>
                 </div>
               )}
               
