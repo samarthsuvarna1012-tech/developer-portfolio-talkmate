@@ -109,6 +109,13 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const isNearBottomRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
+  const chatAbortControllerRef = useRef<AbortController | null>(null);
+
+  // Stop an in-flight network request when TalkMate is unmounted.
+  useEffect(() => () => {
+    chatAbortControllerRef.current?.abort();
+    chatAbortControllerRef.current = null;
+  }, []);
 
   // Sync session changes to LocalStorage
   useEffect(() => {
@@ -384,6 +391,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     setInputContent('');
     setAttachedFile(null);
     setIsLoading(true);
+    const requestController = new AbortController();
+    chatAbortControllerRef.current?.abort();
+    chatAbortControllerRef.current = requestController;
 
     const assistantMsgId = (Date.now() + 1).toString();
     const initialAssistantMsg: Message = {
@@ -415,6 +425,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
           messages: historyForApi,
           personaId: selectedPersona.id,
         }),
+        signal: requestController.signal,
       });
 
       if (!response.ok) {
@@ -465,6 +476,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         })
       );
     } catch (error: any) {
+      if (requestController.signal.aborted || error?.name === 'AbortError') return;
       console.error('Chat error:', error);
       setSessions((prev) =>
         prev.map((s) => {
@@ -486,7 +498,10 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         })
       );
     } finally {
-      setIsLoading(false);
+      if (chatAbortControllerRef.current === requestController) {
+        chatAbortControllerRef.current = null;
+      }
+      if (!requestController.signal.aborted) setIsLoading(false);
     }
   };
 
