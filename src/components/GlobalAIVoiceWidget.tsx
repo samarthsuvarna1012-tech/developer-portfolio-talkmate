@@ -485,6 +485,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
               }}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
               title={wantsListeningRef.current ? 'Stop listening' : status === 'thinking' || status === 'speaking' ? 'Interrupt and listen' : 'Start listening'}
+              aria-label={wantsListeningRef.current ? 'Stop listening' : 'Start listening and interrupt playback'}
+              aria-pressed={wantsListeningRef.current}
             >
               {wantsListeningRef.current ? <Mic className="w-3.5 h-3.5 text-cyan-400 animate-pulse" /> : <MicOff className="w-3.5 h-3.5" />}
             </button>
@@ -493,6 +495,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
               onClick={onToggle}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
               title="Close Voice Assistant"
+              aria-label="Close voice assistant"
             >
               <X className="w-4 h-4" />
             </button>
