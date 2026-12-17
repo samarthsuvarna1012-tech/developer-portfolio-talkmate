@@ -57,7 +57,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           if (currentText.trim()) {
             setTranscript(currentText);
 
-            // Auto-submit on silence (1 second after speech stops)
+            // Submit quickly after speech stops; each new recognition result resets this debounce.
             if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
             silenceTimerRef.current = setTimeout(() => {
               const queryToSend = currentText.trim();
@@ -65,7 +65,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
                 stopListening();
                 handleQueryAndSpeak(queryToSend);
               }
-            }, 1200);
+            }, 600);
           }
         };
 
