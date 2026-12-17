@@ -38,8 +38,33 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     try {
       const saved = localStorage.getItem('talkmate_sessions_v1');
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const validSessions = parsed.filter((session): session is ChatSession => {
+            if (!session || typeof session !== 'object') return false;
+            const value = session as Partial<ChatSession>;
+            return typeof value.id === 'string'
+              && typeof value.title === 'string'
+              && typeof value.personaId === 'string'
+              && typeof value.createdAt === 'string'
+              && typeof value.updatedAt === 'string'
+              && Array.isArray(value.messages)
+              && value.messages.every((message) => {
+                if (!message || typeof message !== 'object') return false;
+                const item = message as Partial<Message>;
+                return typeof item.id === 'string'
+                  && (item.role === 'user' || item.role === 'assistant')
+                  && typeof item.content === 'string'
+                  && typeof item.timestamp === 'string'
+                  && (item.fileData === undefined || (
+                    typeof item.fileData.name === 'string'
+                    && typeof item.fileData.mimeType === 'string'
+                    && typeof item.fileData.data === 'string'
+                  ));
+              });
+          });
+          if (validSessions.length) return validSessions;
+        }
       }
     } catch (e) {
       console.error('Failed loading chat sessions:', e);
@@ -79,6 +104,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'success'; message: string } | null>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -127,13 +153,26 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Scroll inner chat container to bottom when messages update
+  // Preserve the reader's scroll position unless they were already near the bottom.
   useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTo({
-        top: chatContainerRef.current.scrollHeight,
-        behavior: 'smooth',
-      });
+    const container = chatContainerRef.current;
+    if (!container) return;
+    const handleScroll = () => {
+      isNearBottomRef.current = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+    };
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    isNearBottomRef.current = true;
+  }, [activeSessionId]);
+
+  // Auto-scroll only when the reader is already following the latest messages.
+  useEffect(() => {
+    const container = chatContainerRef.current;
+    if (container && isNearBottomRef.current) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'auto' });
     }
   }, [messages, isLoading]);
 
@@ -175,6 +214,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       updatedAt: new Date().toISOString(),
     };
     setSessions((prev) => [newSession, ...prev]);
+    isNearBottomRef.current = true;
     setActiveSessionId(newId);
     setSessionDrawerOpen(false);
   };
@@ -241,6 +281,17 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         setIsListening(false);
       };
     }
+
+    return () => {
+      const recognition = recognitionRef.current;
+      if (recognition) {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        try { recognition.stop(); } catch (error) {}
+        recognitionRef.current = null;
+      }
+    };
   }, []);
 
   const showNotice = (type: 'info' | 'error' | 'success', message: string) => {
@@ -1142,6 +1193,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                     <div
                       key={s.id}
                       onClick={() => {
+                        isNearBottomRef.current = true;
                         setActiveSessionId(s.id);
                         setSelectedPersona(AI_PERSONAS.find((persona) => persona.id === s.personaId) || AI_PERSONAS[0]);
                         setSessionDrawerOpen(false);
