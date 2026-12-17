@@ -111,8 +111,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         setTranscript('');
         recognitionRef.current.start();
         setStatus('listening');
-      } catch (e) {
-        setStatus('listening');
+      } catch (error) {
+        console.warn('Could not start voice recognition:', error);
+        setStatus('idle');
       }
     } else {
       alert('Speech recognition is not supported in this browser. You can still use the /talkmate page!');

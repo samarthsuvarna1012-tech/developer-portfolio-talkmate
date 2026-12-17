@@ -310,7 +310,7 @@ svg {
 }
 
 .talkmate-workspace::before {
-  content: "GENOS // RUNTIME CHANNEL";
+  content: "TALKMATE // AI WORKSPACE";
   position: absolute;
   top: 0.5rem;
   right: 1.5rem;

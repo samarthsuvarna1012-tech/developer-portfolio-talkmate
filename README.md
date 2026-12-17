@@ -22,7 +22,7 @@ A React and TypeScript portfolio for presenting Samarth's projects, development 
 2. Create `.env.local` using `.env.example`.
 3. Set `GEMINI_API_KEY` to enable TalkMate.
 4. Set `CONTACT_FORM_ENDPOINT` if contact-form delivery is configured. The page also provides a direct email link.
-5. Start the Vite client with `npm run dev`. To exercise Vercel API routes locally, install/use the Vercel CLI and run `vercel dev`.
+5. Use `npm run dev` for the Vite frontend only. Use `vercel dev` (with the Vercel CLI) when you also need the `/api/*` Functions locally.
 
 ## Deployment notes
 

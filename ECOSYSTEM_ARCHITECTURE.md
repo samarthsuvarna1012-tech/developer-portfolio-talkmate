@@ -55,7 +55,7 @@ Each repository remains independent. The portfolio links to CodeMaker but does n
 4. Response chunks are sent to the browser as Server-Sent Events (SSE).
 5. The browser parses complete SSE frames, updates the assistant message, and keeps chat history in local storage.
 
-Supported attachments: plain text, Markdown, PDF, JPEG, PNG, and WebP, subject to the 5 MB per-file limit.
+Supported attachments: plain text, Markdown, PDF, JPEG, PNG, and WebP, subject to the 3 MB per-file limit.
 
 Only the newly attached file is forwarded with a new chat request; older attachment previews remain in local chat history. Browser storage is local to that browser and is not a cloud sync service.
 
@@ -66,7 +66,7 @@ Only the newly attached file is forwarded with a new chat request; older attachm
 - Requires `GEMINI_API_KEY`.
 - Accepts a known persona and 1–20 messages.
 - Limits each message to 4,000 characters.
-- Accepts the supported attachment MIME types up to 5 MB each.
+- Accepts the supported attachment MIME types up to 3 MB each.
 - Streams generated response chunks over SSE.
 - Uses a best-effort in-memory request limiter per serverless instance. This is not a globally shared rate limiter.
 

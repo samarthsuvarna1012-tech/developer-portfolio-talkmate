@@ -85,7 +85,15 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   // Sync session changes to LocalStorage
   useEffect(() => {
     try {
-      localStorage.setItem('talkmate_sessions_v1', JSON.stringify(sessions));
+      // Persist attachment metadata only. Base64 file contents can exceed localStorage
+      // quotas quickly and are intentionally not retained after a page refresh.
+      const sessionsForStorage = sessions.map((session) => ({
+        ...session,
+        messages: session.messages.map((message) => message.fileData
+          ? { ...message, fileData: { ...message.fileData, data: '' } }
+          : message),
+      }));
+      localStorage.setItem('talkmate_sessions_v1', JSON.stringify(sessionsForStorage));
     } catch (e) {
       console.error('Failed saving chat sessions:', e);
     }
@@ -258,8 +266,8 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       showNotice('error', 'Choose a TXT, Markdown, PDF, JPG, PNG, or WebP file with a supported file type.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      showNotice('error', 'File size exceeds the 5MB limit.');
+    if (file.size > 3 * 1024 * 1024) {
+      showNotice('error', 'File size exceeds the 3MB limit.');
       return;
     }
 
@@ -335,12 +343,13 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     updateActiveSessionMessages(withStreamingAssistant);
 
     try {
-      // Send only the newly attached file. Earlier attachments remain visible in local history
-      // but are not repeatedly uploaded with every subsequent message.
+      // Keep the most recent attachment in model context for follow-up questions, while
+      // avoiding repeated uploads of every older file in a long conversation.
+      const latestAttachment = [...updatedMessages].reverse().find((message) => message.fileData?.data);
       const historyForApi = updatedMessages.map((m) => ({
         role: m.role,
         content: m.content,
-        fileData: m.id === userMessage.id ? m.fileData : undefined,
+        fileData: m.id === latestAttachment?.id ? m.fileData : undefined,
       }));
 
       const response = await fetch('/api/chat', {
@@ -430,6 +439,11 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     const lastUserIndex = messages.map((message) => message.role).lastIndexOf('user');
     if (lastUserIndex < 0 || isLoading) return;
     const lastUserMessage = messages[lastUserIndex];
+    if (lastUserMessage.fileData && !lastUserMessage.fileData.data) {
+      setInputContent(lastUserMessage.content);
+      showNotice('info', 'Please attach that file again before retrying; file contents are not stored after a page refresh.');
+      return;
+    }
     const historyBeforeLastPrompt = messages.slice(0, lastUserIndex);
     void handleSendMessage(lastUserMessage.content, historyBeforeLastPrompt, lastUserMessage.fileData);
   };
@@ -560,7 +574,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800 text-xs font-mono">
               <span className={`w-2 h-2 rounded-full shrink-0 ${serverStatus?.status === 'ok' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
               <span className="text-slate-400 whitespace-nowrap text-[11px] hidden sm:inline">
-                {serverStatus?.status === 'ok' ? 'Server Ready' : 'Connecting'}
+                {serverStatus?.status === 'ok' ? 'API Reachable' : 'Connecting'}
               </span>
             </div>
 
@@ -639,7 +653,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 <span className="text-cyan-300 font-bold">~{estimatedTokenCount} tokens</span>
               </div>
               <div className="bg-slate-950/45 p-2.5 rounded-xl border border-slate-800/80 text-center">
-                <span className="text-slate-500 block text-[9px] uppercase tracking-wider">Response Speed</span>
+                <span className="text-slate-500 block text-[9px] uppercase tracking-wider">Response Delivery</span>
                 <span className="text-emerald-400 font-bold">SSE Streaming</span>
               </div>
             </div>
@@ -713,7 +727,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 <div className="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 border-2 border-dashed border-cyan-400 text-center space-y-3">
                   <UploadCloud className="w-12 h-12 text-cyan-400 animate-bounce" />
                   <p className="text-lg font-bold text-slate-100">Drop your file here</p>
-                  <p className="text-xs text-slate-400 max-w-xs">Supports text files, code snippets, images, and documents up to 5MB.</p>
+                  <p className="text-xs text-slate-400 max-w-xs">Supports text files, code snippets, images, and documents up to 3MB.</p>
                 </div>
               )}
               
@@ -1053,7 +1067,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                   File handling
                 </div>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Files are accepted up to a modest size limit, validated by MIME type and size, and passed into the AI request with clear error feedback when something is unsupported.
+                  Files are accepted up to 3MB per file, validated by MIME type and size, and passed into the AI request with clear error feedback when something is unsupported.
                 </p>
               </div>
             </div>

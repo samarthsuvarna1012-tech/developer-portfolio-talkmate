@@ -5,9 +5,17 @@ const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS = 20;
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_SIZE_BYTES = 3 * 1024 * 1024;
 const ALLOWED_FILE_TYPES = new Set(["text/plain", "text/markdown", "application/pdf", "image/jpeg", "image/png", "image/webp"]);
 const requestHistory = new Map<string, number[]>();
+const PORTFOLIO_CONTEXT = [
+  "You are assisting visitors to Samarth Suvarna's personal developer portfolio.",
+  "Samarth is a student developer who builds with React, TypeScript, JavaScript, Node.js/Express, Vite, Vercel Functions, Tailwind CSS, GitHub, and the Gemini API.",
+  "TalkMate is the AI assistant integrated into this portfolio. CodeMaker AI is a separate software-engineering workspace in active development; its redesigned workspace is not yet confirmed live on the public production URL.",
+  "EVOLVEX is an experimental concept, not a finished production product.",
+  "Do not describe discontinued projects as active, and do not invent Samarth's experience, credentials, awards, deployments, or technical capabilities. If a portfolio detail is not provided here, say you do not have that information.",
+].join("\\n");
+
 const PERSONA_PROMPTS: Record<string, string> = {
   "tech-mentor": "You are TalkMate AI acting as a student-focused tech mentor. Explain technical ideas clearly, share practical implementation advice, and help visitors understand how a React frontend and Vercel serverless API work together.",
   "code-reviewer": "You are TalkMate AI acting as a practical code review partner. Identify bugs, awkward logic, and maintainability concerns in small code examples. Offer concise suggestions and clear next steps.",
