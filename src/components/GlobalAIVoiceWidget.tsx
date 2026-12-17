@@ -11,6 +11,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const [transcript, setTranscript] = useState('');
   const [lastAnswer, setLastAnswer] = useState('');
   const [voiceError, setVoiceError] = useState('');
+  const [typedMessage, setTypedMessage] = useState('');
   const statusRef = useRef(status);
   const isActiveRef = useRef(isActive);
   const recognitionRef = useRef<any>(null);
@@ -164,8 +165,14 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       if (!recognitionRef.current) setVoiceError('Speech recognition is not supported in this browser. You can still use the TalkMate chat page.');
       return;
     }
-    setVoiceError('');
+    // A deliberate listen action interrupts speech or an in-flight answer.
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    requestAbortRef.current?.abort();
+    requestAbortRef.current = null;
+    window.speechSynthesis?.cancel();
     wantsListeningRef.current = true;
+    setVoiceError('');
     recognitionRetryCountRef.current = 0;
     if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
     try {
@@ -190,6 +197,18 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         recognitionRef.current.stop();
       } catch (e) {}
     }
+  };
+
+  const submitTypedMessage = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = typedMessage.trim();
+    if (!query || !isActiveRef.current) return;
+    setTypedMessage('');
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    stopListening();
+    window.speechSynthesis?.cancel();
+    handleQueryAndSpeak(query);
   };
 
   const speakText = (text: string, onComplete?: () => void) => {
@@ -341,10 +360,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           <div className="flex items-center gap-1">
             <button
               onClick={() => {
-                if (status === 'speaking') {
-                  window.speechSynthesis?.cancel();
-                  setStatus('idle');
-                } else if (statusRef.current === 'listening') {
+                if (statusRef.current === 'listening') {
                   stopListening();
                   setStatus('idle');
                 } else {
@@ -352,7 +368,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
                 }
               }}
               className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-              title={status === 'listening' ? 'Stop Listening' : 'Start Listening'}
+              title={status === 'listening' ? 'Stop Listening' : status === 'thinking' || status === 'speaking' ? 'Interrupt and listen' : 'Start Listening'}
             >
               {status === 'listening' ? <Mic className="w-3.5 h-3.5 text-cyan-400 animate-pulse" /> : <MicOff className="w-3.5 h-3.5" />}
             </button>
@@ -393,6 +409,18 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             </div>
           )}
         </div>
+
+        <form onSubmit={submitTypedMessage} className="flex gap-2" aria-label="Send a text message to the voice assistant">
+          <input
+            value={typedMessage}
+            onChange={(event) => setTypedMessage(event.target.value)}
+            maxLength={4000}
+            placeholder="Or type a message..."
+            aria-label="Message the voice assistant"
+            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          />
+          <button type="submit" disabled={!typedMessage.trim()} className="rounded-lg bg-cyan-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Send</button>
+        </form>
 
         {/* Footer tip */}
         <p className="text-[10px] text-slate-400 text-center font-mono">
