@@ -7,6 +7,8 @@ export type ApiResponse = {
   setHeader: (name: string, value: string) => void;
   write: (chunk: string) => void;
   end: () => void;
+  on?: (event: "close", listener: () => void) => void;
+  writableEnded?: boolean;
   headersSent?: boolean;
 };
 
