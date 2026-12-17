@@ -30,7 +30,12 @@ jobs:
           node-version: 20
           cache: npm
       - name: Apply compatible security updates
-        run: npm audit fix
+        shell: bash
+        run: |
+          npm audit fix || {
+            status=$?
+            echo "npm audit fix reported remaining advisories (exit $status); continue to validate the compatible updates already applied."
+          }
       - name: Ensure manifest was not changed
         run: git diff --exit-code -- package.json
       - name: Install the repaired lockfile
