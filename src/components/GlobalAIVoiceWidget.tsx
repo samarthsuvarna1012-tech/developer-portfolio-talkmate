@@ -6,6 +6,13 @@ interface GlobalAIVoiceWidgetProps {
   onToggle: () => void;
 }
 
+const normalizeSpeechText = (value: string) => value
+  .normalize('NFKC')
+  .toLowerCase()
+  .replace(/[^\p{L}\p{N}\p{M}\s]/gu, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
 export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActive, onToggle }) => {
   const [status, setStatus] = useState<'idle' | 'listening' | 'thinking' | 'speaking'>('idle');
   const [transcript, setTranscript] = useState('');
@@ -63,8 +70,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             const segment = String(result?.[0]?.transcript || '').trim();
             if (!segment) continue;
 
-            const normalizedSegment = segment.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-            const normalizedSpokenText = currentSpeechChunkRef.current.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+            const normalizedSegment = normalizeSpeechText(segment);
+            const normalizedSpokenText = normalizeSpeechText(currentSpeechChunkRef.current);
             const spokenWords = normalizedSpokenText.split(' ').filter((word) => word.length > 2);
             const segmentWords = normalizedSegment.split(' ').filter((word) => word.length > 2);
             const overlap = segmentWords.length
