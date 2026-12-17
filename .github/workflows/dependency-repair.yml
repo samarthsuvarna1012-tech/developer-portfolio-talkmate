@@ -6,6 +6,7 @@ on:
       - project-commander/archive-genos
     paths:
       - .github/workflows/dependency-repair.yml
+      - package.json
   workflow_dispatch:
 
 permissions:
