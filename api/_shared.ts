@@ -19,8 +19,23 @@ export function getClientIp(request: ApiRequest): string {
 
 export function isRateLimited(history: Map<string, number[]>, ip: string, windowMs: number, maxRequests: number): boolean {
   const now = Date.now();
-  const recent = (history.get(ip) ?? []).filter((timestamp) => now - timestamp < windowMs);
-  if (recent.length >= maxRequests) return true;
+  const existing = history.get(ip);
+  if (!existing && history.size >= 10_000) {
+    for (const [key, timestamps] of history) {
+      const recentTimestamps = timestamps.filter((timestamp) => now - timestamp < windowMs);
+      if (recentTimestamps.length === 0) history.delete(key);
+      else if (recentTimestamps.length !== timestamps.length) history.set(key, recentTimestamps);
+    }
+    // Fail closed for new identities rather than growing memory without bound
+    // or evicting active rate-limit buckets under a high-cardinality attack.
+    if (history.size >= 10_000) return true;
+  }
+
+  const recent = (existing ?? []).filter((timestamp) => now - timestamp < windowMs);
+  if (recent.length >= maxRequests) {
+    history.set(ip, recent);
+    return true;
+  }
   recent.push(now);
   history.set(ip, recent);
   return false;
