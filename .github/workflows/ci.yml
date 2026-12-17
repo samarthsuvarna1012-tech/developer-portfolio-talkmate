@@ -29,6 +29,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Enforce dependency security audit
+        run: npm audit --audit-level=moderate
       - name: Report dependency vulnerability details
         shell: bash
         run: |
