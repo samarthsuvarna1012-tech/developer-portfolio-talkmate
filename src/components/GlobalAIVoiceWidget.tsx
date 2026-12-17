@@ -173,9 +173,6 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       setStatus('idle');
       setVoiceError('The microphone could not start. Check browser permission and try again.');
     }
-    } else {
-      setVoiceError('Speech recognition is not supported in this browser. You can still use the TalkMate chat page.');
-    }
   };
 
   const stopListening = () => {
