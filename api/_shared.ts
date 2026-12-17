@@ -20,9 +20,21 @@ export function getClientIp(request: ApiRequest): string {
 export function isRateLimited(history: Map<string, number[]>, ip: string, windowMs: number, maxRequests: number): boolean {
   const now = Date.now();
   const recent = (history.get(ip) ?? []).filter((timestamp) => now - timestamp < windowMs);
-  if (recent.length >= maxRequests) return true;
+  if (recent.length >= maxRequests) {
+    history.set(ip, recent);
+    return true;
+  }
   recent.push(now);
   history.set(ip, recent);
+
+  // This is best-effort per-instance protection on serverless deployments, not a
+  // globally shared rate limiter. Bound stale IP entries to avoid unbounded growth.
+  if (history.size > 10_000) {
+    for (const [key, timestamps] of history) {
+      if (timestamps.every((timestamp) => now - timestamp >= windowMs)) history.delete(key);
+      if (history.size <= 8_000) break;
+    }
+  }
   return false;
 }
 

@@ -71,9 +71,9 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ onNavigate, onOpenGlob
             </div>
 
             <div className="pt-8 border-t border-[var(--border-subtle)] flex flex-wrap gap-4 text-sm text-[var(--text-muted)]">
-              <a href="/samarth-resume.pdf" className="font-semibold text-[var(--accent)] hover:text-[var(--accent-strong)] transition-colors">
-                Download Resume
-              </a>
+              <button onClick={() => onNavigate('/contact')} className="font-semibold text-[var(--accent)] hover:text-[var(--accent-strong)] transition-colors">
+                Contact Me
+              </button>
               <span>React • TypeScript • Vercel Functions • AI APIs</span>
             </div>
           </motion.div>

@@ -118,12 +118,6 @@ export const ContactSection: React.FC = () => {
                 </div>
               </div>
 
-              <a
-                href="/samarth-resume.pdf"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--accent)] hover:text-[var(--accent-strong)] transition-colors"
-              >
-                <span>Download Resume</span>
-              </a>
             </div>
           </motion.div>
 

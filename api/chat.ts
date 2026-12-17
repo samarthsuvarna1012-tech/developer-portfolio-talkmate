@@ -71,9 +71,9 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     response.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     response.end();
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to process AI request";
     console.error("Chat request failed:", error);
-    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: message })}\n\n`); response.end(); return; }
-    response.status(500).json({ error: message });
+    const safeMessage = "TalkMate could not complete the request. Please try again in a moment.";
+    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: safeMessage })}\n\n`); response.end(); return; }
+    response.status(500).json({ error: safeMessage });
   }
 }
