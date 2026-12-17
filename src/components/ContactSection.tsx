@@ -56,7 +56,16 @@ export const ContactSection: React.FC = () => {
       });
 
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'The message could not be sent. Please try again later.');
+      if (!response.ok) {
+        if (response.status === 503 && typeof result.error === 'string' && /not configured/i.test(result.error)) {
+          const subject = encodeURIComponent(`Portfolio message from ${formData.name.trim()}`);
+          const body = encodeURIComponent(`Name: ${formData.name.trim()}\nEmail: ${formData.email.trim()}\n\n${formData.message.trim()}`);
+          window.location.href = `mailto:samarthsuvarna1012@gmail.com?subject=${subject}&body=${body}`;
+          setErrorMessage('The site contact service is not configured. An email draft has been opened; send it from your mail app to complete delivery.');
+          return;
+        }
+        throw new Error(result.error || 'The message could not be sent. Please try again later.');
+      }
 
       setSubmitted(true);
       setFormData({ name: '', email: '', message: '', company: '' });
@@ -152,9 +161,12 @@ export const ContactSection: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Your Name</label>
+                    <label htmlFor="contact-name" className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Your Name</label>
                     <input
+                      id="contact-name"
                       type="text"
+                      maxLength={120}
+                      autoComplete="name"
                       required
                       value={formData.name}
                       onChange={(e) => handleFieldChange('name', e.target.value)}
@@ -163,9 +175,12 @@ export const ContactSection: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Your Email</label>
+                    <label htmlFor="contact-email" className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Your Email</label>
                     <input
+                      id="contact-email"
                       type="email"
+                      maxLength={254}
+                      autoComplete="email"
                       required
                       value={formData.email}
                       onChange={(e) => handleFieldChange('email', e.target.value)}
@@ -176,9 +191,11 @@ export const ContactSection: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Message</label>
+                  <label htmlFor="contact-message" className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Message</label>
                   <textarea
+                    id="contact-message"
                     rows={4}
+                    maxLength={5000}
                     required
                     value={formData.message}
                     onChange={(e) => handleFieldChange('message', e.target.value)}
