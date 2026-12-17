@@ -1,5 +1,5 @@
 import React from 'react';
-import { Code2, Server, Cpu, Database, Layers, Sparkles, Terminal, Globe, Briefcase, Calendar, CheckCircle } from 'lucide-react';
+import { Code2, Server, Cpu, Github, Layers, Sparkles, Terminal, Globe, Briefcase, Calendar, CheckCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { WORK_EXPERIENCE } from '../data/portfolioData';
 
@@ -12,7 +12,7 @@ export const AboutSection: React.FC = () => {
     { name: 'Gemini API Integration', category: 'AI Applications', level: 'Project Experience', icon: Cpu },
     { name: 'Tailwind CSS & Motion', category: 'UI Development', level: 'Hands-on', icon: Sparkles },
     { name: 'REST APIs & SSE', category: 'Networking', level: 'Project Experience', icon: Globe },
-    { name: 'Git & GitHub', category: 'Developer Tools', level: 'Hands-on', icon: Database },
+    { name: 'Git & GitHub', category: 'Developer Tools', level: 'Hands-on', icon: Github },
   ];
 
   return (

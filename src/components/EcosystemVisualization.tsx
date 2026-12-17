@@ -28,18 +28,18 @@ export const EcosystemVisualization: React.FC<EcosystemVisualizationProps> = ({ 
       bgColor: 'bg-purple-500/10 border-purple-500/20',
       status: 'In Development',
       statusColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-      description: 'Autonomous software engineering platform with repository intelligence and coding agents.',
+      description: 'AI software-engineering workspace with project-aware coding assistance, preview, and GitHub workflows.',
     },
     {
       id: 'evolvex',
       name: 'EVOLVEX',
-      tagline: 'Cyber Defense Laboratory',
+      tagline: 'Experimental Idea Lab',
       icon: Shield,
       color: 'from-rose-500 to-red-400',
       bgColor: 'bg-rose-500/10 border-rose-500/20',
       status: 'Pre-Release',
       statusColor: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
-      description: 'Evolutionary cyber-defense laboratory for autonomous agent simulation and adversarial testing.',
+      description: 'An experimental concept exploring systems, automation, and iterative problem solving.',
     },
   ];
 
@@ -60,10 +60,10 @@ export const EcosystemVisualization: React.FC<EcosystemVisualizationProps> = ({ 
             Project Experiments
           </div>
           <h2 id="ecosystem-heading" className="text-3xl sm:text-4xl font-extrabold text-slate-100 mb-4">
-            Projects and experiments
+            Project overview
           </h2>
           <p className="text-slate-400 text-base max-w-2xl mx-auto leading-relaxed">
-            A snapshot of the projects I am actively building and the experiments I have explored. Each has its own purpose and status.
+            A snapshot of separate projects and experiments. The visual layout groups them for browsing; it does not represent technical dependencies between them.
           </p>
         </div>
 

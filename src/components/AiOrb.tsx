@@ -358,6 +358,7 @@ export const AiOrb: React.FC<AiOrbProps> = React.memo(({
             updateMicLevel();
           })
           .catch(() => {
+            if (isCancelled) return;
             audioEnergyRef.current = 0;
             setAudioEnergyState(0);
           });
