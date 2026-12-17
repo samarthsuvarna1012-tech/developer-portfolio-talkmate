@@ -10,6 +10,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const [status, setStatus] = useState<'idle' | 'listening' | 'thinking' | 'speaking'>('idle');
   const [transcript, setTranscript] = useState('');
   const [lastAnswer, setLastAnswer] = useState('');
+  const [voiceError, setVoiceError] = useState('');
   const statusRef = useRef(status);
   const isActiveRef = useRef(isActive);
   const recognitionRef = useRef<any>(null);
@@ -62,9 +63,14 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
         recognition.onerror = (err: any) => {
           console.warn('Voice recognition error:', err);
-          if (statusRef.current === 'listening') {
-            setStatus('idle');
-          }
+          const messages: Record<string, string> = {
+            'not-allowed': 'Microphone permission was denied. Allow microphone access in your browser settings, then try again.',
+            'service-not-allowed': 'Speech recognition is unavailable in this browser right now.',
+            'audio-capture': 'No usable microphone was found. Check your device and try again.',
+            'no-speech': 'No speech was detected. Tap the microphone and try again.',
+          };
+          setVoiceError(messages[err?.error] || 'Voice input stopped unexpectedly. You can try starting it again.');
+          if (statusRef.current === 'listening') setStatus('idle');
         };
 
         recognition.onend = () => {
@@ -113,10 +119,12 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       setStatus('idle');
       setTranscript('');
       setLastAnswer('');
+      setVoiceError('');
     }
   }, [isActive]);
 
   const startListening = () => {
+    setVoiceError('');
     if (recognitionRef.current) {
       try {
         window.speechSynthesis?.cancel();
@@ -128,7 +136,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         setStatus('idle');
       }
     } else {
-      alert('Speech recognition is not supported in this browser. You can still use the /talkmate page!');
+      setVoiceError('Speech recognition is not supported in this browser. You can still use the TalkMate chat page.');
     }
   };
 
@@ -320,6 +328,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
             </div>
           )}
 
+          {voiceError && (
+            <p role="alert" className="text-rose-300 text-xs leading-relaxed">{voiceError}</p>
+          )}
           {lastAnswer && (
             <div className="text-slate-300 text-xs leading-relaxed max-h-24 overflow-y-auto pr-1">
               <p className="font-semibold text-cyan-300 text-[11px] mb-0.5">Spoken Response:</p>
