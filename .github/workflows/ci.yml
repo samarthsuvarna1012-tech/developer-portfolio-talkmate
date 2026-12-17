@@ -29,6 +29,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Automated regression tests
+        run: npm test
       - name: TypeScript validation
         run: npm run lint
       - name: Production build
