@@ -1,0 +1,39 @@
+name: Dependency security audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 7 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-dependency-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit
+      - name: Audit dependency tree
+        shell: bash
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e 'const fs=require("node:fs"); let report; try { report=JSON.parse(fs.readFileSync("/tmp/npm-audit.json","utf8")); } catch { console.error("Dependency audit report unavailable."); process.exit(2); } const counts=report.metadata?.vulnerabilities ?? {}; console.log("Dependency audit summary:", JSON.stringify(counts)); if ((counts.total ?? 0) > 0) process.exit(1);'
+      - name: Preserve audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-npm-audit
+          path: /tmp/npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
