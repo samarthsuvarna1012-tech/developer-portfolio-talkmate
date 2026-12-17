@@ -52,6 +52,7 @@ export const ContactSection: React.FC = () => {
           name: formData.name.trim(),
           email: formData.email.trim(),
           message: formData.message.trim(),
+          company: formData.company.trim(),
         }),
       });
 
