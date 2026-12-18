@@ -357,7 +357,8 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   };
 
   const toggleSpeechRecognition = () => {
-    if (!recognitionRef.current) {
+    const recognition = recognitionRef.current;
+    if (!recognition) {
       showNotice('error', 'Speech recognition is not supported in your browser.');
       return;
     }
