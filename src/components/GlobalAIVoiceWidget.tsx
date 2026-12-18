@@ -287,7 +287,8 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
   const stopListening = () => {
     wantsListeningRef.current = false;
-    recognitionStartPendingRef.current = false;
+    // Keep a pending start marked until onstart/onend arrives. A quick restart
+    // can then reuse the pending recognizer instead of calling start() twice.
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     pendingFinalTranscriptRef.current = '';
     pendingInterimTranscriptRef.current = '';

@@ -365,9 +365,12 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
     if (recognitionWantsListeningRef.current) {
       recognitionWantsListeningRef.current = false;
-      recognitionStartPendingRef.current = false;
       recognitionRestartOnEndRef.current = false;
-      try { recognition.stop(); } catch {}
+      // If start() has not emitted onstart yet, let that handler stop the
+      // recognizer. Clearing the pending flag here would allow a double start.
+      if (recognitionRunningRef.current || !recognitionStartPendingRef.current) {
+        try { recognition.stop(); } catch {}
+      }
       setIsListening(false);
       return;
     }
