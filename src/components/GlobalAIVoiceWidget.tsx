@@ -68,6 +68,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           recognitionRetryCountRef.current = 0;
           let interim = '';
           let heardUserSpeech = false;
+          let sentenceBoundaryDetected = false;
 
           // Consume only changed results. Final segments are remembered by index so
           // continuous recognition does not append the same words repeatedly.
@@ -92,6 +93,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
               lastProcessedFinalIndexRef.current = i;
               if (!likelyAssistantEcho) {
                 pendingFinalTranscriptRef.current = `${pendingFinalTranscriptRef.current} ${segment}`.trim();
+                if (/[.!?]["')\]]?$/.test(segment) && pendingFinalTranscriptRef.current.length >= 12) {
+                  sentenceBoundaryDetected = true;
+                }
                 heardUserSpeech = true;
               }
             } else if (!likelyAssistantEcho) {
@@ -126,13 +130,18 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           setTranscript(currentText);
           if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
           silenceTimerRef.current = setTimeout(() => {
-            const queryToSend = `${pendingFinalTranscriptRef.current} ${pendingInterimTranscriptRef.current}`.trim();
+            // A finalized sentence can be answered at a natural pause before the
+            // speaker finishes a longer turn. New speech still interrupts the
+            // answer and is captured by the continuously running recognizer.
+            const queryToSend = sentenceBoundaryDetected
+              ? pendingFinalTranscriptRef.current.trim()
+              : `${pendingFinalTranscriptRef.current} ${pendingInterimTranscriptRef.current}`.trim();
             if (!queryToSend || !isActiveRef.current || statusRef.current === 'thinking') return;
             pendingFinalTranscriptRef.current = '';
             pendingInterimTranscriptRef.current = '';
             setTranscript(queryToSend);
             handleQueryAndSpeak(queryToSend);
-          }, 600);
+          }, sentenceBoundaryDetected ? 350 : 600);
         };
 
         recognition.onerror = (err: any) => {
@@ -388,6 +397,9 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     const userMessage = { role: 'user' as const, content: queryText.slice(0, 4_000) };
     // Keep at most six recent exchanges (12 messages), below the API limit.
     const requestMessages = [...conversationMessagesRef.current, userMessage].slice(-12);
+    // Retain the user's turn even if they interrupt the assistant before its
+    // response finishes, so the next request keeps the conversation context.
+    conversationMessagesRef.current = requestMessages;
 
     try {
       const response = await fetch('/api/chat', {
