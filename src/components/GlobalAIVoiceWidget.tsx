@@ -38,6 +38,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
   const currentSpeechChunkRef = useRef('');
   const recentAssistantSpeechRef = useRef<string[]>([]);
   const recognitionRunningRef = useRef(false);
+  const recognitionStartPendingRef = useRef(false);
   const speechSessionRef = useRef(0);
   const queuedUtterancesRef = useRef(0);
 
@@ -56,7 +57,11 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
         recognition.onstart = () => {
           recognitionRunningRef.current = true;
+          recognitionStartPendingRef.current = false;
           lastProcessedFinalIndexRef.current = -1;
+          if (!wantsListeningRef.current || !isActiveRef.current) {
+            try { recognition.stop(); } catch {}
+          }
         };
 
         recognition.onresult = (event: any) => {
@@ -131,6 +136,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
         };
 
         recognition.onerror = (err: any) => {
+          recognitionStartPendingRef.current = false;
           console.warn('Voice recognition error:', err);
           const messages: Record<string, string> = {
             'not-allowed': 'Microphone permission was denied. Allow microphone access in your browser settings, then try again.',
@@ -150,6 +156,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
         recognition.onend = () => {
           recognitionRunningRef.current = false;
+          recognitionStartPendingRef.current = false;
           if (!wantsListeningRef.current || !isActiveRef.current) return;
           // Browsers may end a continuous recognition session after silence or a
           // transient service interruption. Retry a few times instead of silently
@@ -165,10 +172,13 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
           recognitionRetryRef.current = setTimeout(() => {
             if (!wantsListeningRef.current || !isActiveRef.current) return;
             try {
+              if (recognitionRunningRef.current || recognitionStartPendingRef.current) return;
+              recognitionStartPendingRef.current = true;
               recognition.start();
               setVoiceError('');
               setStatus('listening');
             } catch (error) {
+              recognitionStartPendingRef.current = false;
               wantsListeningRef.current = false;
               setStatus('idle');
               setVoiceError('Could not restart the microphone. Tap the microphone and try again.');
@@ -185,6 +195,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
       if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
       wantsListeningRef.current = false;
+      recognitionStartPendingRef.current = false;
       speechSessionRef.current += 1;
       queuedUtterancesRef.current = 0;
       requestAbortRef.current?.abort();
@@ -251,9 +262,13 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
     if (recognitionRetryRef.current) clearTimeout(recognitionRetryRef.current);
     try {
       setTranscript('');
-      if (!recognitionRunningRef.current) recognitionRef.current.start();
+      if (!recognitionRunningRef.current && !recognitionStartPendingRef.current) {
+        recognitionStartPendingRef.current = true;
+        recognitionRef.current.start();
+      }
       setStatus('listening');
     } catch (error) {
+      recognitionStartPendingRef.current = false;
       console.warn('Could not start voice recognition:', error);
       wantsListeningRef.current = false;
       setStatus('idle');
@@ -263,6 +278,7 @@ export const GlobalAIVoiceWidget: React.FC<GlobalAIVoiceWidgetProps> = ({ isActi
 
   const stopListening = () => {
     wantsListeningRef.current = false;
+    recognitionStartPendingRef.current = false;
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     pendingFinalTranscriptRef.current = '';
     pendingInterimTranscriptRef.current = '';

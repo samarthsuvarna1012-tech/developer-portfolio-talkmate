@@ -109,6 +109,10 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const isNearBottomRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
+  const recognitionRunningRef = useRef(false);
+  const recognitionStartPendingRef = useRef(false);
+  const recognitionWantsListeningRef = useRef(false);
+  const recognitionRestartOnEndRef = useRef(false);
   const chatAbortControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
 
@@ -277,7 +281,18 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       recognitionRef.current.continuous = false;
       recognitionRef.current.interimResults = true;
 
+      recognitionRef.current.onstart = () => {
+        recognitionRunningRef.current = true;
+        recognitionStartPendingRef.current = false;
+        if (recognitionWantsListeningRef.current) {
+          setIsListening(true);
+        } else {
+          try { recognitionRef.current?.stop(); } catch {}
+        }
+      };
+
       recognitionRef.current.onresult = (event: any) => {
+        if (!recognitionWantsListeningRef.current) return;
         const transcript = Array.from(event.results)
           .map((result: any) => result[0].transcript)
           .join('');
@@ -285,6 +300,10 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       };
 
       recognitionRef.current.onerror = (event: any) => {
+        recognitionRunningRef.current = false;
+        recognitionStartPendingRef.current = false;
+        recognitionWantsListeningRef.current = false;
+        recognitionRestartOnEndRef.current = false;
         console.error('Speech recognition error:', event.error);
         setIsListening(false);
         const help: Record<string, string> = {
@@ -297,12 +316,32 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       };
 
       recognitionRef.current.onend = () => {
+        recognitionRunningRef.current = false;
+        recognitionStartPendingRef.current = false;
+        const shouldRestart = recognitionRestartOnEndRef.current && recognitionWantsListeningRef.current;
+        recognitionRestartOnEndRef.current = false;
+        if (shouldRestart) {
+          try {
+            recognitionStartPendingRef.current = true;
+            recognitionRef.current?.start();
+            setIsListening(true);
+            return;
+          } catch {
+            recognitionStartPendingRef.current = false;
+            recognitionWantsListeningRef.current = false;
+          }
+        } else {
+          recognitionWantsListeningRef.current = false;
+        }
         setIsListening(false);
       };
     }
 
     return () => {
       const recognition = recognitionRef.current;
+      recognitionWantsListeningRef.current = false;
+      recognitionStartPendingRef.current = false;
+      recognitionRestartOnEndRef.current = false;
       if (recognition) {
         recognition.onresult = null;
         recognition.onerror = null;
@@ -323,12 +362,37 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       return;
     }
 
-    if (isListening) {
-      recognitionRef.current.stop();
+    if (recognitionWantsListeningRef.current) {
+      recognitionWantsListeningRef.current = false;
+      recognitionStartPendingRef.current = false;
+      recognitionRestartOnEndRef.current = false;
+      try { recognition.stop(); } catch {}
       setIsListening(false);
-    } else {
+      return;
+    }
+
+    recognitionWantsListeningRef.current = true;
+    if (recognitionRunningRef.current) {
+      // If stop() is still completing, restart once the browser emits onend.
+      recognitionRestartOnEndRef.current = true;
       setIsListening(true);
-      recognitionRef.current.start();
+      return;
+    }
+    if (recognitionStartPendingRef.current) {
+      setIsListening(true);
+      return;
+    }
+
+    recognitionRestartOnEndRef.current = false;
+    try {
+      recognitionStartPendingRef.current = true;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      recognitionStartPendingRef.current = false;
+      recognitionWantsListeningRef.current = false;
+      setIsListening(false);
+      showNotice('error', 'The microphone could not start. Check browser permission and try again.');
     }
   };
 
