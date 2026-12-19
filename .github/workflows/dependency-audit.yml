@@ -31,7 +31,7 @@ jobs:
           node -e 'const fs=require("node:fs"); let report; try { report=JSON.parse(fs.readFileSync("/tmp/npm-audit.json","utf8")); } catch { console.error("Dependency audit report unavailable."); process.exit(2); } const counts=report.metadata?.vulnerabilities ?? {}; console.log("Dependency audit summary:", JSON.stringify(counts)); if ((counts.total ?? 0) > 0) process.exit(1);'
       - name: Preserve audit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: portfolio-npm-audit
           path: /tmp/npm-audit.json
