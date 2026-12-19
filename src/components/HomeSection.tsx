@@ -1,14 +1,13 @@
 import React from 'react';
-import { Code2, Sparkles, Terminal, Cpu, CheckCircle2, ShieldCheck, Mail, ArrowRight } from 'lucide-react';
+import { Code2, Sparkles, Terminal, Cpu, CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { RoutePath } from '../types';
 
 interface HomeSectionProps {
   onNavigate: (path: RoutePath) => void;
-  onOpenGlobalAgent?: () => void;
 }
 
-export const HomeSection: React.FC<HomeSectionProps> = ({ onNavigate, onOpenGlobalAgent }) => {
+export const HomeSection: React.FC<HomeSectionProps> = ({ onNavigate }) => {
   return (
     <section id="home" className="section-anchor relative pt-28 pb-24 sm:pt-32 sm:pb-28 md:pt-40 md:pb-32 overflow-hidden bg-[rgba(4,8,22,0.48)]">
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[620px] h-[620px] bg-[rgba(125,211,252,0.08)] rounded-full blur-[140px] pointer-events-none" />
@@ -71,9 +70,9 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ onNavigate, onOpenGlob
             </div>
 
             <div className="pt-8 border-t border-[var(--border-subtle)] flex flex-wrap gap-4 text-sm text-[var(--text-muted)]">
-              <a href="/samarth-resume.pdf" className="font-semibold text-[var(--accent)] hover:text-[var(--accent-strong)] transition-colors">
-                Download Resume
-              </a>
+              <button onClick={() => onNavigate('/contact')} className="font-semibold text-[var(--accent)] hover:text-[var(--accent-strong)] transition-colors">
+                Contact Me
+              </button>
               <span>React • TypeScript • Vercel Functions • AI APIs</span>
             </div>
           </motion.div>
@@ -128,7 +127,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ onNavigate, onOpenGlob
                 </div>
                 <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[rgba(15,23,42,0.72)] border border-[var(--border-subtle)]">
                   <ShieldCheck className="w-4 h-4 text-[var(--success)] shrink-0" />
-                  <span>Secure API Proxies</span>
+                  <span>Server-side AI API</span>
                 </div>
                 <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[rgba(15,23,42,0.72)] border border-[var(--border-subtle)]">
                   <CheckCircle2 className="w-4 h-4 text-violet-300 shrink-0" />

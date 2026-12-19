@@ -1,18 +1,18 @@
 import React from 'react';
-import { Code2, Server, Cpu, Database, Layers, Sparkles, Terminal, Globe, Briefcase, Calendar, CheckCircle } from 'lucide-react';
+import { Code2, Server, Cpu, Github, Layers, Sparkles, Terminal, Globe, Briefcase, Calendar, CheckCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { WORK_EXPERIENCE } from '../data/portfolioData';
 
 export const AboutSection: React.FC = () => {
   const skills = [
-    { name: 'TypeScript / JavaScript', category: 'Languages', level: 'Expert', icon: Code2 },
-    { name: 'React 19 & Next.js', category: 'Frontend', level: 'Expert', icon: Layers },
-    { name: 'Node.js & Vercel Functions', category: 'Backend', level: 'Advanced', icon: Server },
-    { name: 'AI Assistant & LLMs', category: 'AI Integration', level: 'Advanced', icon: Cpu },
-    { name: 'Tailwind CSS & Motion', category: 'Styling', level: 'Expert', icon: Sparkles },
-    { name: 'REST & WebSockets', category: 'Networking', level: 'Advanced', icon: Globe },
-    { name: 'Cloud & Docker', category: 'DevOps', level: 'Proficient', icon: Terminal },
-    { name: 'Databases & ORMs', category: 'Storage', level: 'Proficient', icon: Database },
+    { name: 'React & TypeScript', category: 'Frontend', level: 'Project Experience', icon: Layers },
+    { name: 'JavaScript', category: 'Programming', level: 'Hands-on', icon: Code2 },
+    { name: 'Node.js & Express', category: 'Backend', level: 'Project Experience', icon: Server },
+    { name: 'Vercel & Serverless APIs', category: 'Deployment', level: 'Project Experience', icon: Terminal },
+    { name: 'Gemini API Integration', category: 'AI Applications', level: 'Project Experience', icon: Cpu },
+    { name: 'Tailwind CSS & Motion', category: 'UI Development', level: 'Hands-on', icon: Sparkles },
+    { name: 'REST APIs & SSE', category: 'Networking', level: 'Project Experience', icon: Globe },
+    { name: 'Git & GitHub', category: 'Developer Tools', level: 'Hands-on', icon: Github },
   ];
 
   return (

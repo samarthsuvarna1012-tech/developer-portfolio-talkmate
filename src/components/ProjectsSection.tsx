@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bot, ExternalLink, Sparkles, ArrowRight, Code2, Search, Filter, Github, ArrowDown, Shield, Cpu } from 'lucide-react';
+import { Bot, ExternalLink, Sparkles, ArrowRight, Code2, Search, Filter, Github, Shield, Cpu } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PORTFOLIO_PROJECTS } from '../data/portfolioData';
 import { RoutePath, Project } from '../types';
@@ -55,43 +55,16 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ onNavigate }) 
             <div className="max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 text-[11px] font-semibold uppercase tracking-[0.24em] mb-4">
                 <Sparkles className="w-3.5 h-3.5" />
-                Featured project
+                Main project
               </div>
-              <h4 className="text-2xl sm:text-3xl font-bold text-slate-100 mb-3">TalkMate AI</h4>
+              <h4 className="text-2xl sm:text-3xl font-bold text-slate-100 mb-3">CodeMaker AI</h4>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                A personal project focused on building a simple chat experience with React, a server-side API, and streaming responses so the interface feels smoother and more useful.
+                An AI software-engineering workspace in active development, bringing project-aware code assistance, code understanding and modification, a standalone HTML preview, and GitHub import/upload workflows into one interface. The redesigned workspace is not yet the version running on the public production URL.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <a href="/talkmate" className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold">Open live demo</a>
-              <a href="https://github.com/samarthsuvarna1012-tech/developer-portfolio-talkmate" target="_blank" rel="noreferrer" className="px-4 py-2 rounded-xl border border-slate-700 text-slate-200 text-sm font-semibold hover:border-cyan-500/60">View GitHub</a>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-            <div className="rounded-2xl border border-slate-800/80 bg-slate-950/70 p-4">
-              <p className="text-xs uppercase tracking-[0.28em] text-slate-500 mb-2">Highlights</p>
-              <ul className="text-sm text-slate-300 space-y-2">
-                <li>• Streaming chat responses</li>
-                <li>• Multiple AI personas</li>
-                <li>• Voice interaction and file upload</li>
-              </ul>
-            </div>
-            <div className="rounded-2xl border border-slate-800/80 bg-slate-950/70 p-4">
-              <p className="text-xs uppercase tracking-[0.28em] text-slate-500 mb-2">Stack</p>
-              <ul className="text-sm text-slate-300 space-y-2">
-                <li>• React and TypeScript</li>
-                <li>• Serverless API with SSE</li>
-                <li>• Gemini API integration</li>
-              </ul>
-            </div>
-            <div className="rounded-2xl border border-slate-800/80 bg-slate-950/70 p-4">
-              <p className="text-xs uppercase tracking-[0.28em] text-slate-500 mb-2">What I learned</p>
-              <ul className="text-sm text-slate-300 space-y-2">
-                <li>• Async UI state and streaming</li>
-                <li>• Secure server-side AI calls</li>
-                <li>• Accessible conversational UX</li>
-              </ul>
+              <a href="https://github.com/samarthsuvarna1012-tech/codemaker-ai" target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm font-semibold">View CodeMaker on GitHub</a>
+              <a href="https://codemaker-ai.vercel.app/" target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-xl border border-slate-700 text-slate-200 text-sm font-semibold hover:border-cyan-500/60">Current public build</a>
             </div>
           </div>
         </motion.div>
@@ -149,6 +122,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ onNavigate }) 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {filteredProjects.map((project, idx) => {
               const isTalkMate = project.id === 'talkmate-ai';
+              const isCodeMaker = project.id === 'codemaker';
 
               return (
                 <motion.div
@@ -234,7 +208,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ onNavigate }) 
                               rel="noreferrer"
                               className="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-colors flex items-center justify-center gap-2"
                             >
-                              <span>Live Demo</span>
+                              <span>{isCodeMaker ? 'Current Public Build' : 'Live Demo'}</span>
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
                           ) : (

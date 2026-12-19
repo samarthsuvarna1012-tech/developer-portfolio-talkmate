@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Bot, Code2, Cpu, Shield, ArrowDown, Sparkles } from 'lucide-react';
+import { Bot, Code2, Lightbulb, ArrowDown, Sparkles } from 'lucide-react';
 
 interface EcosystemVisualizationProps {
   className?: string;
@@ -28,29 +28,18 @@ export const EcosystemVisualization: React.FC<EcosystemVisualizationProps> = ({ 
       bgColor: 'bg-purple-500/10 border-purple-500/20',
       status: 'In Development',
       statusColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-      description: 'Autonomous software engineering platform with repository intelligence and coding agents.',
-    },
-    {
-      id: 'devos',
-      name: 'DevOS',
-      tagline: 'AI Developer Operating System',
-      icon: Cpu,
-      color: 'from-cyan-500 to-teal-400',
-      bgColor: 'bg-cyan-500/10 border-cyan-500/20',
-      status: 'In Development',
-      statusColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-      description: 'Modular 30-module autonomous architecture: cognitive memory, planning, code intelligence, execution, knowledge graphs, learning, evolution.',
+      description: 'AI software-engineering workspace in development with project-aware code assistance, standalone HTML preview, and GitHub workflows.',
     },
     {
       id: 'evolvex',
       name: 'EVOLVEX',
-      tagline: 'Cyber Defense Laboratory',
-      icon: Shield,
+      tagline: 'Experimental Idea Lab',
+      icon: Lightbulb,
       color: 'from-rose-500 to-red-400',
       bgColor: 'bg-rose-500/10 border-rose-500/20',
-      status: 'Pre-Release',
-      statusColor: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
-      description: 'Evolutionary cyber-defense laboratory for autonomous agent simulation and adversarial testing.',
+      status: 'Experimental',
+      statusColor: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
+      description: 'An experimental concept exploring systems, automation, and iterative problem solving.',
     },
   ];
 
@@ -71,10 +60,10 @@ export const EcosystemVisualization: React.FC<EcosystemVisualizationProps> = ({ 
             Project Experiments
           </div>
           <h2 id="ecosystem-heading" className="text-3xl sm:text-4xl font-extrabold text-slate-100 mb-4">
-            A few ideas I have been exploring
+            Project overview
           </h2>
           <p className="text-slate-400 text-base max-w-2xl mx-auto leading-relaxed">
-            These are different projects I have built or explored while learning frontend work, product thinking, and practical AI ideas. They are all separate experiments, but they share the same goal: learning by shipping.
+            A snapshot of separate projects and experiments. The visual layout groups them for browsing; it does not represent technical dependencies between them.
           </p>
         </div>
 
@@ -85,7 +74,6 @@ export const EcosystemVisualization: React.FC<EcosystemVisualizationProps> = ({ 
           
           <div className="space-y-8 md:space-y-12">
             {projects.map((project, index) => {
-              const isLast = index === projects.length - 1;
               const IconComponent = project.icon;
               
               return (

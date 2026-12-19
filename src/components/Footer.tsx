@@ -1,5 +1,5 @@
 import React from 'react';
-import { Code2, Github, Linkedin, Twitter, Bot, Heart, ArrowUp } from 'lucide-react';
+import { Code2, Github, Linkedin, Bot, ArrowUp } from 'lucide-react';
 import { RoutePath } from '../types';
 
 interface FooterProps {

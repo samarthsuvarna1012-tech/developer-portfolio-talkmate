@@ -1,13 +1,21 @@
 import { GoogleGenAI, type Content } from "@google/genai";
 import { getClientIp, isRateLimited, methodNotAllowed, type ApiRequest, type ApiResponse } from "./_shared.js";
+import { isValidFileData as validateFileData } from "./_validation.mjs";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS = 20;
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_FILE_TYPES = new Set(["text/plain", "text/markdown", "application/pdf", "image/jpeg", "image/png", "image/webp"]);
+const MAX_TOTAL_ATTACHMENT_BYTES = 3 * 1024 * 1024;
 const requestHistory = new Map<string, number[]>();
+const PORTFOLIO_CONTEXT = [
+  "You are assisting visitors to Samarth Suvarna's personal developer portfolio.",
+  "Samarth is a student developer who builds with React, TypeScript, JavaScript, Node.js/Express, Vite, Vercel Functions, Tailwind CSS, GitHub, and the Gemini API.",
+  "TalkMate is the AI assistant integrated into this portfolio. CodeMaker AI is a separate software-engineering workspace in active development; its redesigned workspace is not yet confirmed live on the public production URL.",
+  "EVOLVEX is an experimental concept, not a finished production product.",
+  "Do not describe discontinued projects as active, and do not invent Samarth's experience, credentials, awards, deployments, or technical capabilities. If a portfolio detail is not provided here, say you do not have that information.",
+].join("\n");
+
 const PERSONA_PROMPTS: Record<string, string> = {
   "tech-mentor": "You are TalkMate AI acting as a student-focused tech mentor. Explain technical ideas clearly, share practical implementation advice, and help visitors understand how a React frontend and Vercel serverless API work together.",
   "code-reviewer": "You are TalkMate AI acting as a practical code review partner. Identify bugs, awkward logic, and maintainability concerns in small code examples. Offer concise suggestions and clear next steps.",
@@ -30,22 +38,22 @@ function getGeminiClient(): GoogleGenAI {
   }
   return aiClient;
 }
+
 function isValidFileData(fileData: unknown): fileData is FileData {
-  if (!fileData || typeof fileData !== "object") return false;
-  const { mimeType, data } = fileData as Partial<FileData>;
-  return typeof mimeType === "string" && ALLOWED_FILE_TYPES.has(mimeType) && typeof data === "string"
-    && /^[A-Za-z0-9+/]+={0,2}$/.test(data) && Buffer.byteLength(data, "base64") <= MAX_FILE_SIZE_BYTES;
+  return validateFileData(fileData);
 }
+
 function isValidMessage(message: unknown): message is ChatMessage {
   if (!message || typeof message !== "object") return false;
   const value = message as Partial<ChatMessage>;
   return (value.role === "user" || value.role === "assistant") && typeof value.content === "string"
     && value.content.length <= MAX_MESSAGE_LENGTH && (value.fileData === undefined || isValidFileData(value.fileData));
 }
+
 function toGeminiContents(messages: ChatMessage[]): Content[] {
   return messages.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
-    parts: [...(message.fileData ? [{ inlineData: message.fileData }] : []), { text: message.content }],
+    parts: [...(message.fileData ? [{ inlineData: { mimeType: message.fileData.mimeType, data: message.fileData.data } }] : []), { text: message.content }],
   }));
 }
 
@@ -56,24 +64,55 @@ export default async function handler(request: ApiRequest, response: ApiResponse
   if (messages.length === 0 || messages.length > MAX_MESSAGES) { response.status(400).json({ error: `Send between 1 and ${MAX_MESSAGES} messages.` }); return; }
   if (typeof personaId !== "string" || !PERSONA_PROMPTS[personaId]) { response.status(400).json({ error: "Invalid persona." }); return; }
   if (!messages.every(isValidMessage)) { response.status(400).json({ error: `Each message and attachment must be valid; text is limited to ${MAX_MESSAGE_LENGTH} characters.` }); return; }
-  if (isRateLimited(requestHistory, getClientIp(request), WINDOW_MS, MAX_REQUESTS)) { response.status(429).json({ error: "Too many chat requests. Please wait a few minutes and try again." }); return; }
+
+  const totalAttachmentBytes = messages.reduce((total, message) => total + (message.fileData ? Buffer.byteLength(message.fileData.data, "base64") : 0), 0);
+  if (totalAttachmentBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+    response.status(413).json({ error: "Attachments are limited to 3 MB combined per chat request." });
+    return;
+  }
+  if (isRateLimited(requestHistory, getClientIp(request), WINDOW_MS, MAX_REQUESTS)) {
+    response.status(429).json({ error: "Too many chat requests. Please wait a few minutes and try again." });
+    return;
+  }
+
+  const abortController = new AbortController();
+  response.on?.("close", () => {
+    // A closed response before end() means the visitor disconnected or
+    // cancelled the request. Forward that cancellation to the Gemini SDK.
+    if (!response.writableEnded) abortController.abort();
+  });
+
   try {
     const stream = await getGeminiClient().models.generateContentStream({
-      model: "gemini-3.5-flash",
+      model: "gemini-3.8-flash",
       contents: toGeminiContents(messages),
-      config: { systemInstruction: `${PERSONA_PROMPTS[personaId]}\nAlways provide helpful, well-structured Markdown responses. TalkMate is a personal AI project, so acknowledge that responses may occasionally be inaccurate when relevant.`, temperature: 0.7 },
+      config: {
+        systemInstruction: `${PORTFOLIO_CONTEXT}\n${PERSONA_PROMPTS[personaId]}\nAlways provide helpful, well-structured Markdown responses. TalkMate is a personal AI project, so acknowledge that responses may occasionally be inaccurate when relevant.`,
+        temperature: 0.7,
+        abortSignal: abortController.signal,
+      },
     });
     response.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     response.setHeader("Cache-Control", "no-cache, no-transform");
     response.setHeader("Connection", "keep-alive");
     response.setHeader("X-Accel-Buffering", "no");
-    for await (const chunk of stream) if (chunk.text) response.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
-    response.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-    response.end();
+    for await (const chunk of stream) {
+      if (abortController.signal.aborted) break;
+      if (chunk.text) response.write(`data: ${JSON.stringify({ text: chunk.text })}\n\n`);
+    }
+    if (!abortController.signal.aborted && !response.writableEnded) {
+      response.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      response.end();
+    }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to process AI request";
+    if (abortController.signal.aborted) return;
+    const providerStatus = Number((error as { status?: unknown })?.status);
+    const statusCode = providerStatus === 429 ? 429 : providerStatus === 401 || providerStatus === 403 ? 503 : 502;
+    const publicMessage = statusCode === 429
+      ? "The AI service is rate-limited. Please wait before trying again."
+      : "The AI service could not complete your request. Please try again later.";
     console.error("Chat request failed:", error);
-    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: message })}\n\n`); response.end(); return; }
-    response.status(500).json({ error: message });
+    if (response.headersSent) { response.write(`data: ${JSON.stringify({ error: publicMessage })}\n\n`); response.end(); return; }
+    response.status(statusCode).json({ error: publicMessage });
   }
 }

@@ -16,6 +16,10 @@ export default async function handler(request: ApiRequest, response: ApiResponse
 
   if (trimmedCompany) { response.status(400).json({ error: "Your message could not be processed." }); return; }
   if (!trimmedName || !trimmedEmail || !trimmedMessage) { response.status(400).json({ error: "Please complete all fields before sending your message." }); return; }
+  if (trimmedName.length > 120 || trimmedEmail.length > 254 || trimmedMessage.length > 5_000) {
+    response.status(400).json({ error: "Please keep your name under 120 characters, email under 255 characters, and message under 5,000 characters." });
+    return;
+  }
   if (!EMAIL_PATTERN.test(trimmedEmail)) { response.status(400).json({ error: "Please provide a valid email address." }); return; }
   if (trimmedMessage.length < 10) { response.status(400).json({ error: "Your message should be at least 10 characters long." }); return; }
   if (isRateLimited(requestHistory, getClientIp(request), WINDOW_MS, MAX_REQUESTS)) {

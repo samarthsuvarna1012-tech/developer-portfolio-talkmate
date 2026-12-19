@@ -38,8 +38,35 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     try {
       const saved = localStorage.getItem('talkmate_sessions_v1');
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const validSessions = parsed.filter((session): session is ChatSession => {
+            if (!session || typeof session !== 'object') return false;
+            const value = session as Partial<ChatSession>;
+            return typeof value.id === 'string'
+              && typeof value.title === 'string'
+              && typeof value.personaId === 'string'
+              && typeof value.createdAt === 'string'
+              && typeof value.updatedAt === 'string'
+              && Array.isArray(value.messages)
+              && value.messages.every((message) => {
+                if (!message || typeof message !== 'object') return false;
+                const item = message as Partial<Message>;
+                return typeof item.id === 'string'
+                  && (item.role === 'user' || item.role === 'assistant')
+                  && typeof item.content === 'string'
+                  && typeof item.timestamp === 'string'
+                  && (item.fileData === undefined || (
+                    item.fileData !== null
+                    && typeof item.fileData === 'object'
+                    && typeof item.fileData.name === 'string'
+                    && typeof item.fileData.mimeType === 'string'
+                    && typeof item.fileData.data === 'string'
+                  ));
+              });
+          });
+          if (validSessions.length) return validSessions;
+        }
       }
     } catch (e) {
       console.error('Failed loading chat sessions:', e);
@@ -79,13 +106,38 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'success'; message: string } | null>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
+  const recognitionRunningRef = useRef(false);
+  const recognitionStartPendingRef = useRef(false);
+  const recognitionWantsListeningRef = useRef(false);
+  const recognitionRestartOnEndRef = useRef(false);
+  const chatAbortControllerRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
+
+  // Stop an in-flight network request when TalkMate is unmounted.
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      chatAbortControllerRef.current?.abort();
+      chatAbortControllerRef.current = null;
+    };
+  }, []);
 
   // Sync session changes to LocalStorage
   useEffect(() => {
     try {
-      localStorage.setItem('talkmate_sessions_v1', JSON.stringify(sessions));
+      // Persist attachment metadata only. Base64 file contents can exceed localStorage
+      // quotas quickly and are intentionally not retained after a page refresh.
+      const sessionsForStorage = sessions.map((session) => ({
+        ...session,
+        messages: session.messages.map((message) => message.fileData
+          ? { ...message, fileData: { ...message.fileData, data: '' } }
+          : message),
+      }));
+      localStorage.setItem('talkmate_sessions_v1', JSON.stringify(sessionsForStorage));
     } catch (e) {
       console.error('Failed saving chat sessions:', e);
     }
@@ -119,13 +171,31 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Scroll inner chat container to bottom when messages update
+  // Preserve the reader's scroll position unless they were already near the bottom.
   useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTo({
-        top: chatContainerRef.current.scrollHeight,
-        behavior: 'smooth',
-      });
+    const container = chatContainerRef.current;
+    if (!container) return;
+    const handleScroll = () => {
+      isNearBottomRef.current = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+    };
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    // A response belongs to the session that started it. Stop it when the
+    // visitor switches conversations so it cannot hold the new session busy.
+    chatAbortControllerRef.current?.abort();
+    chatAbortControllerRef.current = null;
+    setIsLoading(false);
+    isNearBottomRef.current = true;
+  }, [activeSessionId]);
+
+  // Auto-scroll only when the reader is already following the latest messages.
+  useEffect(() => {
+    const container = chatContainerRef.current;
+    if (container && isNearBottomRef.current) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'auto' });
     }
   }, [messages, isLoading]);
 
@@ -167,6 +237,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       updatedAt: new Date().toISOString(),
     };
     setSessions((prev) => [newSession, ...prev]);
+    isNearBottomRef.current = true;
     setActiveSessionId(newId);
     setSessionDrawerOpen(false);
   };
@@ -181,7 +252,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     const filtered = sessions.filter(s => s.id !== id);
     setSessions(filtered);
     if (activeSessionId === id) {
-      setActiveSessionId(filtered[0].id);
+      const nextSession = filtered[0];
+      setActiveSessionId(nextSession.id);
+      setSelectedPersona(AI_PERSONAS.find((persona) => persona.id === nextSession.personaId) || AI_PERSONAS[0]);
     }
   };
 
@@ -208,7 +281,18 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       recognitionRef.current.continuous = false;
       recognitionRef.current.interimResults = true;
 
+      recognitionRef.current.onstart = () => {
+        recognitionRunningRef.current = true;
+        recognitionStartPendingRef.current = false;
+        if (recognitionWantsListeningRef.current) {
+          setIsListening(true);
+        } else {
+          try { recognitionRef.current?.stop(); } catch {}
+        }
+      };
+
       recognitionRef.current.onresult = (event: any) => {
+        if (!recognitionWantsListeningRef.current) return;
         const transcript = Array.from(event.results)
           .map((result: any) => result[0].transcript)
           .join('');
@@ -216,6 +300,10 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       };
 
       recognitionRef.current.onerror = (event: any) => {
+        recognitionRunningRef.current = false;
+        recognitionStartPendingRef.current = false;
+        recognitionWantsListeningRef.current = false;
+        recognitionRestartOnEndRef.current = false;
         console.error('Speech recognition error:', event.error);
         setIsListening(false);
         const help: Record<string, string> = {
@@ -228,9 +316,40 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       };
 
       recognitionRef.current.onend = () => {
+        recognitionRunningRef.current = false;
+        recognitionStartPendingRef.current = false;
+        const shouldRestart = recognitionRestartOnEndRef.current && recognitionWantsListeningRef.current;
+        recognitionRestartOnEndRef.current = false;
+        if (shouldRestart) {
+          try {
+            recognitionStartPendingRef.current = true;
+            recognitionRef.current?.start();
+            setIsListening(true);
+            return;
+          } catch {
+            recognitionStartPendingRef.current = false;
+            recognitionWantsListeningRef.current = false;
+          }
+        } else {
+          recognitionWantsListeningRef.current = false;
+        }
         setIsListening(false);
       };
     }
+
+    return () => {
+      const recognition = recognitionRef.current;
+      recognitionWantsListeningRef.current = false;
+      recognitionStartPendingRef.current = false;
+      recognitionRestartOnEndRef.current = false;
+      if (recognition) {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        try { recognition.stop(); } catch (error) {}
+        recognitionRef.current = null;
+      }
+    };
   }, []);
 
   const showNotice = (type: 'info' | 'error' | 'success', message: string) => {
@@ -238,45 +357,77 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   };
 
   const toggleSpeechRecognition = () => {
-    if (!recognitionRef.current) {
+    const recognition = recognitionRef.current;
+    if (!recognition) {
       showNotice('error', 'Speech recognition is not supported in your browser.');
       return;
     }
 
-    if (isListening) {
-      recognitionRef.current.stop();
+    if (recognitionWantsListeningRef.current) {
+      recognitionWantsListeningRef.current = false;
+      recognitionRestartOnEndRef.current = false;
+      // If start() has not emitted onstart yet, let that handler stop the
+      // recognizer. Clearing the pending flag here would allow a double start.
+      if (recognitionRunningRef.current || !recognitionStartPendingRef.current) {
+        try { recognition.stop(); } catch {}
+      }
       setIsListening(false);
-    } else {
-      setIsListening(true);
-      recognitionRef.current.start();
-    }
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const allowedTypes = ['text/plain', 'text/markdown', 'application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) {
-      showNotice('error', 'Choose a TXT, Markdown, PDF, JPG, PNG, or WebP file.');
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      showNotice('error', 'File size exceeds the 5MB limit.');
+    recognitionWantsListeningRef.current = true;
+    if (recognitionRunningRef.current) {
+      // If stop() is still completing, restart once the browser emits onend.
+      recognitionRestartOnEndRef.current = true;
+      setIsListening(true);
+      return;
+    }
+    if (recognitionStartPendingRef.current) {
+      setIsListening(true);
+      return;
+    }
+
+    recognitionRestartOnEndRef.current = false;
+    try {
+      recognitionStartPendingRef.current = true;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      recognitionStartPendingRef.current = false;
+      recognitionWantsListeningRef.current = false;
+      setIsListening(false);
+      showNotice('error', 'The microphone could not start. Check browser permission and try again.');
+    }
+  };
+
+  const loadAttachment = (file: File) => {
+    const allowedTypes = ['text/plain', 'text/markdown', 'application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      showNotice('error', 'Choose a TXT, Markdown, PDF, JPG, PNG, or WebP file with a supported file type.');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      showNotice('error', 'File size exceeds the 3MB limit.');
       return;
     }
 
     const reader = new FileReader();
+    reader.onerror = () => showNotice('error', 'The selected file could not be read. Please try again.');
     reader.onload = () => {
-      const base64String = (reader.result as string).split(',')[1];
-      setAttachedFile({
-        name: file.name,
-        mimeType: file.type || 'text/plain',
-        data: base64String,
-      });
+      if (typeof reader.result !== 'string' || !reader.result.includes(',')) {
+        showNotice('error', 'The selected file could not be read. Please try again.');
+        return;
+      }
+      const base64String = reader.result.split(',')[1];
+      setAttachedFile({ name: file.name, mimeType: file.type, data: base64String });
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) loadAttachment(file);
+    e.target.value = '';
   };
 
   // Drag and drop handlers
@@ -293,41 +444,34 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     e.preventDefault();
     setIsDraggingFile(false);
     const file = e.dataTransfer.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        showNotice('error', 'File size exceeds the 5MB limit.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const base64String = (reader.result as string).split(',')[1];
-        setAttachedFile({
-          name: file.name,
-          mimeType: file.type || 'text/plain',
-          data: base64String,
-        });
-      };
-      reader.readAsDataURL(file);
-    }
+    if (file) loadAttachment(file);
   };
 
-  const handleSendMessage = async (customPrompt?: string) => {
-    const textToSend = customPrompt || inputContent;
-    if ((!textToSend.trim() && !attachedFile) || isLoading) return;
+  const handleSendMessage = async (
+    customPrompt?: string,
+    historyOverride?: Message[],
+    fileOverride?: Message['fileData'],
+  ) => {
+    const baseMessages = historyOverride ?? messages;
+    const textToSend = customPrompt ?? inputContent;
+    if ((!textToSend.trim() && !attachedFile && !fileOverride) || isLoading) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
       content: textToSend,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      fileData: attachedFile || undefined,
+      fileData: attachedFile || fileOverride || undefined,
     };
 
-    const updatedMessages = [...messages, userMessage];
+    const updatedMessages = [...baseMessages, userMessage];
     updateActiveSessionMessages(updatedMessages);
     setInputContent('');
     setAttachedFile(null);
     setIsLoading(true);
+    const requestController = new AbortController();
+    chatAbortControllerRef.current?.abort();
+    chatAbortControllerRef.current = requestController;
 
     const assistantMsgId = (Date.now() + 1).toString();
     const initialAssistantMsg: Message = {
@@ -342,10 +486,14 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     updateActiveSessionMessages(withStreamingAssistant);
 
     try {
-      const historyForApi = updatedMessages.map((m) => ({
+      // Keep the most recent 20 messages within the API contract. Retain the latest
+      // attachment for follow-up questions without resending older files.
+      const recentMessages = updatedMessages.slice(-20);
+      const latestAttachment = [...recentMessages].reverse().find((message) => message.fileData?.data);
+      const historyForApi = recentMessages.map((m) => ({
         role: m.role,
         content: m.content,
-        fileData: m.fileData,
+        fileData: m.id === latestAttachment?.id ? m.fileData : undefined,
       }));
 
       const response = await fetch('/api/chat', {
@@ -355,6 +503,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
           messages: historyForApi,
           personaId: selectedPersona.id,
         }),
+        signal: requestController.signal,
       });
 
       if (!response.ok) {
@@ -363,44 +512,36 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       }
 
       const reader = response.body?.getReader();
+      if (!reader) throw new Error('The chat stream was unavailable. Please try again.');
       const decoder = new TextDecoder();
       let accumulatedText = '';
+      let buffer = '';
+      let receivedDone = false;
 
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split('\n');
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.slice(6));
-                if (data.text) {
-                  accumulatedText += data.text;
-                  setSessions((prev) =>
-                    prev.map((s) => {
-                      if (s.id === activeSessionId) {
-                        return {
-                          ...s,
-                          messages: s.messages.map((msg) =>
-                            msg.id === assistantMsgId ? { ...msg, content: accumulatedText } : msg
-                          ),
-                        };
-                      }
-                      return s;
-                    })
-                  );
-                }
-              } catch (e) {
-                // Ignore SSE parse frame errors
-              }
-            }
-          }
+      const processFrame = (frame: string) => {
+        const dataLines = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'));
+        if (!dataLines.length) return;
+        const payload = JSON.parse(dataLines.map((line) => line.slice(5).trimStart()).join('\n'));
+        if (payload.error) throw new Error(payload.error);
+        if (payload.done === true) receivedDone = true;
+        if (payload.text) {
+          accumulatedText += payload.text;
+          setSessions((prev) => prev.map((s) => s.id === activeSessionId
+            ? { ...s, messages: s.messages.map((msg) => msg.id === assistantMsgId ? { ...msg, content: accumulatedText } : msg) }
+            : s));
         }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) processFrame(frame);
+        if (done) break;
       }
+      if (buffer.trim()) processFrame(buffer);
+      if (!receivedDone) throw new Error('The response stream ended before completion. Please retry.');
 
       setSessions((prev) =>
         prev.map((s) => {
@@ -416,6 +557,21 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         })
       );
     } catch (error: any) {
+      if (requestController.signal.aborted || error?.name === 'AbortError') {
+        // A session switch cancels its request. Clear the old session's
+        // streaming placeholder so it does not remain stuck when revisited.
+        if (isMountedRef.current) {
+          setSessions((prev) => prev.map((session) => session.id === activeSessionId
+            ? {
+                ...session,
+                messages: session.messages.map((message) => message.id === assistantMsgId
+                  ? { ...message, content: message.content || 'Response cancelled. You can retry this message.', isStreaming: false }
+                  : message),
+              }
+            : session));
+        }
+        return;
+      }
       console.error('Chat error:', error);
       setSessions((prev) =>
         prev.map((s) => {
@@ -437,19 +593,25 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         })
       );
     } finally {
-      setIsLoading(false);
+      if (chatAbortControllerRef.current === requestController) {
+        chatAbortControllerRef.current = null;
+      }
+      if (!requestController.signal.aborted) setIsLoading(false);
     }
   };
 
   // Regenerate/Retry last message
   const handleRetryLastMessage = () => {
-    const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
-    if (lastUserMsg) {
-      // Remove last assistant response if exists
-      const trimmed = messages.filter((m, idx) => !(idx === messages.length - 1 && m.role === 'assistant'));
-      updateActiveSessionMessages(trimmed);
-      handleSendMessage(lastUserMsg.content);
+    const lastUserIndex = messages.map((message) => message.role).lastIndexOf('user');
+    if (lastUserIndex < 0 || isLoading) return;
+    const lastUserMessage = messages[lastUserIndex];
+    if (lastUserMessage.fileData && !lastUserMessage.fileData.data) {
+      setInputContent(lastUserMessage.content);
+      showNotice('info', 'Please attach that file again before retrying; file contents are not stored after a page refresh.');
+      return;
     }
+    const historyBeforeLastPrompt = messages.slice(0, lastUserIndex);
+    void handleSendMessage(lastUserMessage.content, historyBeforeLastPrompt, lastUserMessage.fileData);
   };
 
   const copyToClipboard = async (text: string, id: string) => {
@@ -511,6 +673,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
   const clearChat = () => {
     if (window.confirm('Clear current conversation history?')) {
+      chatAbortControllerRef.current?.abort();
+      chatAbortControllerRef.current = null;
+      setIsLoading(false);
       updateActiveSessionMessages([DEFAULT_WELCOME_MSG]);
       showNotice('success', 'Conversation cleared.');
     }
@@ -534,12 +699,12 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   );
 
   return (
-    <div className="genos-shell min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.14),transparent_30%),radial-gradient(circle_at_bottom_right,_rgba(99,102,241,0.12),transparent_32%),rgba(7,21,34,0.38)] text-slate-100 pt-20 pb-12 flex flex-col justify-between relative overflow-hidden">
+    <div className="talkmate-shell min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.14),transparent_30%),radial-gradient(circle_at_bottom_right,_rgba(99,102,241,0.12),transparent_32%),rgba(7,21,34,0.38)] text-slate-100 pt-20 pb-12 flex flex-col justify-between relative overflow-hidden">
       {/* Dynamic Background */}
       <FuturisticBackground />
 
       {/* Top Header & Navigation Bar */}
-      <div className="genos-topbar bg-slate-900/25 border-b border-slate-700/50 px-4 sm:px-6 py-3.5 sticky top-16 z-30 backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.18)]">
+      <div className="talkmate-topbar bg-slate-900/25 border-b border-slate-700/50 px-4 sm:px-6 py-3.5 sticky top-16 z-30 backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.18)]">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           
           <div className="flex items-center gap-3 min-w-0">
@@ -578,7 +743,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800 text-xs font-mono">
               <span className={`w-2 h-2 rounded-full shrink-0 ${serverStatus?.status === 'ok' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
               <span className="text-slate-400 whitespace-nowrap text-[11px] hidden sm:inline">
-                {serverStatus?.status === 'ok' ? 'Server Ready' : 'Connecting'}
+                {serverStatus?.status === 'ok' ? 'API Reachable' : 'Connecting'}
               </span>
             </div>
 
@@ -613,12 +778,12 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
 
       {/* Main Responsive Grid Layout */}
-      <div className="genos-workspace max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 relative z-10">
+      <div className="talkmate-workspace max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 relative z-10">
         
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
           {/* Left Column: Centered AI Orb Showcase & Waveform Visualizer */}
-          <div className="genos-core-panel lg:col-span-5 flex flex-col items-center justify-center p-6 bg-slate-900/18 border border-slate-700/45 rounded-2xl backdrop-blur-md shadow-2xl space-y-5 lg:sticky lg:top-28 relative overflow-hidden group">
+          <div className="talkmate-core-panel lg:col-span-5 flex flex-col items-center justify-center p-6 bg-slate-900/18 border border-slate-700/45 rounded-2xl backdrop-blur-md shadow-2xl space-y-5 lg:sticky lg:top-28 relative overflow-hidden group">
             
             {/* Centered Spotlight Behind Orb */}
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,229,255,0.12)_0%,rgba(124,77,255,0.06)_45%,transparent_70%)] pointer-events-none transition-opacity duration-700" />
@@ -657,18 +822,18 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 <span className="text-cyan-300 font-bold">~{estimatedTokenCount} tokens</span>
               </div>
               <div className="bg-slate-950/45 p-2.5 rounded-xl border border-slate-800/80 text-center">
-                <span className="text-slate-500 block text-[9px] uppercase tracking-wider">Response Speed</span>
-                <span className="text-emerald-400 font-bold">~180ms SSE</span>
+                <span className="text-slate-500 block text-[9px] uppercase tracking-wider">Response Delivery</span>
+                <span className="text-emerald-400 font-bold">SSE Streaming</span>
               </div>
             </div>
 
           </div>
 
           {/* Right Column: Prompt Controls & Chat Workspace */}
-          <div className="genos-chat-column lg:col-span-7 flex flex-col space-y-4 min-h-0">
+          <div className="talkmate-chat-column lg:col-span-7 flex flex-col space-y-4 min-h-0">
             
             {/* Persona Switcher & Prompt Starters */}
-            <div className="genos-controlbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-900/20 border border-slate-700/45 rounded-2xl shadow-lg shrink-0 backdrop-blur-sm">
+            <div className="talkmate-controlbar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-900/20 border border-slate-700/45 rounded-2xl shadow-lg shrink-0 backdrop-blur-sm">
               <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
                 <button
                   onClick={() => setActiveModal('persona')}
@@ -722,7 +887,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`genos-chat-panel flex flex-col h-[520px] sm:h-[600px] bg-slate-900/20 rounded-2xl border border-slate-700/45 transition-colors overflow-hidden shadow-2xl relative flex-1 backdrop-blur-sm ${
+              className={`talkmate-chat-panel flex flex-col h-[520px] sm:h-[600px] bg-slate-900/20 rounded-2xl border border-slate-700/45 transition-colors overflow-hidden shadow-2xl relative flex-1 backdrop-blur-sm ${
                 isDraggingFile ? 'border-cyan-400 bg-indigo-950/40 ring-2 ring-cyan-400/50' : 'border-slate-800'
               }`}
             >
@@ -731,7 +896,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 <div className="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 border-2 border-dashed border-cyan-400 text-center space-y-3">
                   <UploadCloud className="w-12 h-12 text-cyan-400 animate-bounce" />
                   <p className="text-lg font-bold text-slate-100">Drop your file here</p>
-                  <p className="text-xs text-slate-400 max-w-xs">Supports text files, code snippets, images, and documents up to 5MB.</p>
+                  <p className="text-xs text-slate-400 max-w-xs">Supports text files, code snippets, images, and documents up to 3MB.</p>
                 </div>
               )}
               
@@ -964,6 +1129,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                   </button>
 
                   <textarea
+                    maxLength={4000}
                     value={inputContent}
                     onChange={(e) => setInputContent(e.target.value)}
                     onKeyDown={(e) => {
@@ -1000,7 +1166,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="genos-architecture max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 relative z-10"
+        className="talkmate-architecture max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 relative z-10"
       >
         <div className="rounded-[1.45rem] border border-slate-700/80 bg-slate-900/45 p-6 sm:p-8 shadow-[0_24px_70px_rgba(2,6,23,0.38)] backdrop-blur-md">
           <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-7">
@@ -1039,7 +1205,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
               <div className="mt-4 rounded-2xl border border-slate-800/70 bg-gradient-to-r from-indigo-950/60 via-slate-900 to-cyan-950/40 p-4 text-sm text-slate-300">
                 <p className="mb-2 text-slate-200 font-semibold">Request path</p>
                 <p className="leading-relaxed">
-                  The React interface sends chat messages and optional files to a Vercel serverless function. The function validates the request, forwards it to Gemini, and streams the response back to the browser as the assistant answers.
+                  The React interface sends chat messages and optional files to a Vercel serverless function. The function validates the request, forwards it to Gemini, and streams response chunks back to the browser as the assistant answers.
                 </p>
               </div>
             </div>
@@ -1051,7 +1217,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                   Why SSE?
                 </div>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Server-Sent Events let the app stream tokens incrementally so the chat feels responsive and more like a live conversation than a delayed full-page update.
+                  Server-Sent Events let the app stream generated response chunks as they arrive, making the conversation feel responsive instead of waiting for a complete response.
                 </p>
               </div>
 
@@ -1071,7 +1237,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                   File handling
                 </div>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Files are accepted up to a modest size limit, validated by MIME type and size, and passed into the AI request with clear error feedback when something is unsupported.
+                  Files are accepted up to 3MB per file, validated by MIME type and size, and passed into the AI request with clear error feedback when something is unsupported.
                 </p>
               </div>
             </div>
@@ -1142,7 +1308,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                     <div
                       key={s.id}
                       onClick={() => {
+                        isNearBottomRef.current = true;
                         setActiveSessionId(s.id);
+                        setSelectedPersona(AI_PERSONAS.find((persona) => persona.id === s.personaId) || AI_PERSONAS[0]);
                         setSessionDrawerOpen(false);
                       }}
                       className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex items-center justify-between gap-2 group ${
@@ -1230,6 +1398,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                     key={persona.id}
                     onClick={() => {
                       setSelectedPersona(persona);
+                      setSessions((prev) => prev.map((session) =>
+                        session.id === activeSessionId ? { ...session, personaId: persona.id } : session
+                      ));
                       setActiveModal(null);
                     }}
                     className={`w-full p-4 rounded-xl text-left transition-all border flex items-start justify-between gap-3 ${

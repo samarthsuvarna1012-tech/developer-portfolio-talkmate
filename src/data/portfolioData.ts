@@ -106,44 +106,30 @@ export const PROMPT_TEMPLATES: PromptTemplate[] = [
 
 export const PORTFOLIO_PROJECTS: Project[] = [
   {
-    id: 'genos-ai',
-    title: 'GenOS AI',
-    tagline: 'AI Operating System',
-    description: 'An AI operating system and intelligent software system built around modular AI capabilities, system orchestration, learning, execution, and platform intelligence. The project is under active development, with module readiness varying across the system.',
-    category: 'DevTools',
-    tags: ['React', 'TypeScript', 'Node.js', 'Modular Architecture', 'AI Systems'],
-    link: 'https://genos-ai-silk.vercel.app/',
-    githubUrl: 'https://github.com/samarthsuvarna1012-tech/genos-ai',
-    isFeatured: true,
-    stats: 'Flagship Project • Active Development',
-    status: 'development',
-    deployment: { provider: 'vercel', url: 'https://genos-ai-silk.vercel.app/' }
-  },
-  {
     id: 'codemaker',
     title: 'CodeMaker AI',
     tagline: 'AI-Powered Software Engineering Workspace',
-    description: 'An AI-powered software engineering and coding platform focused on understanding projects, generating and modifying code, workspace intelligence, and developer assistance.',
+    description: 'An AI software-engineering workspace being developed around a single-page chat and preview experience, project-aware code assistance, sandboxed standalone HTML preview, and GitHub repository import with safe branch-based uploads. The redesigned workspace is still in development; the public URL may show an earlier build.',
     category: 'DevTools',
-    tags: ['React', 'TypeScript', 'Node.js', 'Gemini API', 'Developer Tools'],
+    tags: ['React', 'TypeScript', 'Node.js', 'Gemini API', 'Coding Agent', 'GitHub Integration', 'Project Intelligence'],
     link: 'https://codemaker-ai.vercel.app/',
     githubUrl: 'https://github.com/samarthsuvarna1012-tech/codemaker-ai',
     isFeatured: true,
-    stats: 'Major Project • Workspace Prototype',
-    status: 'live',
+    stats: 'Major Project • Unified Workspace in Development',
+    status: 'development',
     deployment: { provider: 'vercel', url: 'https://codemaker-ai.vercel.app/' }
   },
   {
     id: 'talkmate-ai',
     title: 'TalkMate AI',
-    tagline: 'Small AI Chat Experiment',
-    description: 'A lightweight chat project built to explore AI conversations, prompt design, and how a frontend can pair with a backend API to create a smoother experience.',
+    tagline: 'Portfolio-Integrated AI Chat Assistant',
+    description: 'An AI chat experience built directly into the portfolio, connecting a React interface to a server-side API for conversational assistance and streaming responses. It serves as a practical full-stack project for exploring prompt design, API integration, and user-focused chat workflows.',
     category: 'AI',
     tags: ['React 19', 'TypeScript', 'Vercel Functions', 'Streaming', 'Chat UI', 'AI Experiments'],
     link: '/talkmate',
     githubUrl: 'https://github.com/samarthsuvarna1012-tech/developer-portfolio-talkmate',
     isFeatured: true,
-    stats: 'Portfolio Highlight • Learning Project',
+    stats: 'Portfolio Highlight • Integrated AI Assistant',
     status: 'live',
     deployment: { provider: 'vercel', url: '/talkmate' }
   },
@@ -163,22 +149,7 @@ export const PORTFOLIO_PROJECTS: Project[] = [
     architectureUrl: undefined,
     docsUrl: undefined
   },
-  {
-    id: 'devos',
-    title: 'DevOS',
-    tagline: 'Developer Workflow Concept',
-    description: 'A concept project exploring how a developer workspace could combine notes, planning, code context, and project thinking into one place. It is a practical idea for organizing work and keeping development flow focused.',
-    category: 'DevTools',
-    tags: ['TypeScript', 'Node.js', 'Workflow', 'Project Thinking', 'Developer Tools'],
-    link: undefined,
-    githubUrl: undefined,
-    isFeatured: false,
-    stats: 'Concept Project • Learning',
-    status: 'development',
-    deployment: { provider: 'local', url: '' },
-    architectureUrl: undefined,
-    docsUrl: undefined
-  }
+
 ];
 
 export const WORK_EXPERIENCE: ExperienceItem[] = [
@@ -191,7 +162,8 @@ export const WORK_EXPERIENCE: ExperienceItem[] = [
     technologies: ['React 19', 'TypeScript', 'Node.js', 'AI APIs', 'Vite'],
     achievements: [
       'Built a portfolio to document projects, ideas, and the decisions behind them.',
-      'Created TalkMate AI to explore chat interfaces, API integration, and practical frontend/backend flow.',
+      'Built TalkMate AI as a portfolio-integrated chat assistant with a React interface and server-side AI integration.',
+      'Started building CodeMaker AI, a unified software-engineering workspace with project-aware coding assistance, preview, and GitHub workflows.',
       'Refined project structure and UI patterns by shipping and iterating on real work.'
     ]
   },
