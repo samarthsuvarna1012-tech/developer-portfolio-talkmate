@@ -47,5 +47,5 @@ test("rejects malformed, oversized, and null-byte custom instructions", () => {
   assert.equal(isValidCustomInstructions(null), false);
   assert.equal(isValidCustomInstructions({ preference: "concise" }), false);
   assert.equal(isValidCustomInstructions("x".repeat(1_201)), false);
-  assert.equal(isValidCustomInstructions("hello\\0world"), false);
+  assert.equal(isValidCustomInstructions("hello\0world"), false);
 });
