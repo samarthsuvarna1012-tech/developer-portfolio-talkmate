@@ -12,6 +12,7 @@ import { AI_PERSONAS, PROMPT_TEMPLATES } from '../data/portfolioData';
 import { AiOrb, OrbState } from '../components/AiOrb';
 import { FuturisticBackground } from '../components/FuturisticBackground';
 import { WaveformVisualizer } from '../components/WaveformVisualizer';
+import { parseTalkMateArchive } from '../utils/talkmateArchive.mjs';
 
 interface TalkMatePageProps {
   onNavigate: (path: RoutePath) => void;
@@ -108,6 +109,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const archiveInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
   const recognitionRunningRef = useRef(false);
   const recognitionStartPendingRef = useRef(false);
@@ -671,6 +673,44 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     URL.revokeObjectURL(url);
   };
 
+  const importChatArchive = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showNotice('error', 'Archive exceeds the 5 MB import limit.');
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
+      showNotice('error', 'Choose a TalkMate JSON archive.');
+      return;
+    }
+
+    try {
+      const rawJson = await file.text();
+      const importedSessions = parseTalkMateArchive(
+        rawJson,
+        AI_PERSONAS.map((persona) => persona.id),
+        AI_PERSONAS[0].id,
+      );
+      setSessions((previous) => [...importedSessions, ...previous]);
+      setActiveSessionId(importedSessions[0].id);
+      setSelectedPersona(
+        AI_PERSONAS.find((persona) => persona.id === importedSessions[0].personaId) || AI_PERSONAS[0],
+      );
+      setSessionDrawerOpen(false);
+      showNotice(
+        'success',
+        `Imported ${importedSessions.length} conversation${importedSessions.length === 1 ? '' : 's'}. Attachment file contents were not restored.`,
+      );
+    } catch (error) {
+      showNotice(
+        'error',
+        error instanceof Error ? error.message : 'The selected archive could not be imported.',
+      );
+    }
+  };
+
   const clearChat = () => {
     if (window.confirm('Clear current conversation history?')) {
       chatAbortControllerRef.current?.abort();
@@ -700,6 +740,14 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
   return (
     <div className="talkmate-shell min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.14),transparent_30%),radial-gradient(circle_at_bottom_right,_rgba(99,102,241,0.12),transparent_32%),rgba(7,21,34,0.38)] text-slate-100 pt-20 pb-12 flex flex-col justify-between relative overflow-hidden">
+      <input
+        ref={archiveInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={importChatArchive}
+        aria-label="Import TalkMate conversation archive"
+      />
       {/* Dynamic Background */}
       <FuturisticBackground />
 
@@ -1284,6 +1332,13 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
               >
                 <Plus className="w-4 h-4" />
                 <span>New Conversation</span>
+              </button>
+              <button
+                onClick={() => archiveInputRef.current?.click()}
+                className="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+              >
+                <UploadCloud className="w-4 h-4" />
+                <span>Import JSON Archive</span>
               </button>
 
               {/* Search Bar */}
