@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidFileData } from "./_validation.mjs";
+import { isValidFileData, isValidCustomInstructions } from "./_validation.mjs";
 
 const encode = (value) => Buffer.from(value).toString("base64");
 
@@ -34,7 +34,6 @@ test("rejects files larger than the 3 MiB limit", () => {
   assert.equal(isValidFileData({ mimeType: "application/pdf", data: encode(oversized) }), false);
 });
 
-import { isValidCustomInstructions } from "./_validation.mjs";
 
 test("accepts omitted, empty, and bounded custom instructions", () => {
   assert.equal(isValidCustomInstructions(undefined), true);
