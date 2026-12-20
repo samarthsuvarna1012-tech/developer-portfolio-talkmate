@@ -734,9 +734,27 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
   const isListeningSupported = !!('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
-  const filteredSessions = sessions.filter(s =>
-    s.title.toLowerCase().includes(searchSessionQuery.toLowerCase())
-  );
+  const normalizedSessionQuery = searchSessionQuery.trim().toLowerCase();
+  const filteredSessions = [...sessions]
+    .filter((session) => !normalizedSessionQuery
+      || session.title.toLowerCase().includes(normalizedSessionQuery)
+      || session.messages.some((message) => message.content.toLowerCase().includes(normalizedSessionQuery)))
+    .sort((a, b) => {
+      const aUpdated = Date.parse(a.updatedAt) || 0;
+      const bUpdated = Date.parse(b.updatedAt) || 0;
+      return bUpdated - aUpdated;
+    });
+
+  const getSessionSearchSnippet = (session: ChatSession): string => {
+    if (!normalizedSessionQuery || session.title.toLowerCase().includes(normalizedSessionQuery)) return '';
+    const match = session.messages.find((message) => message.content.toLowerCase().includes(normalizedSessionQuery));
+    if (!match) return '';
+    const content = match.content.replace(/\\s+/g, ' ').trim();
+    const matchIndex = content.toLowerCase().indexOf(normalizedSessionQuery);
+    const start = Math.max(0, matchIndex - 28);
+    const end = Math.min(content.length, matchIndex + normalizedSessionQuery.length + 52);
+    return `${start > 0 ? '…' : ''}${content.slice(start, end)}${end < content.length ? '…' : ''}`;
+  };
 
   return (
     <div className="talkmate-shell min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.14),transparent_30%),radial-gradient(circle_at_bottom_right,_rgba(99,102,241,0.12),transparent_32%),rgba(7,21,34,0.38)] text-slate-100 pt-20 pb-12 flex flex-col justify-between relative overflow-hidden">
@@ -1387,7 +1405,14 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                             className="bg-slate-900 border border-cyan-500 px-1.5 py-0.5 rounded text-xs text-slate-100 w-full focus:outline-none"
                           />
                         ) : (
-                          <span className="font-medium truncate">{s.title}</span>
+                          <div className="min-w-0 flex-1">
+                            <span className="block font-medium truncate">{s.title}</span>
+                            {getSessionSearchSnippet(s) && (
+                              <span className="block text-[10px] text-slate-500 truncate mt-0.5">
+                                {getSessionSearchSnippet(s)}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
 
