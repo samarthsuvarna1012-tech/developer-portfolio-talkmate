@@ -1,6 +1,7 @@
 import { GoogleGenAI, type Content } from "@google/genai";
 import { getClientIp, isRateLimited, methodNotAllowed, type ApiRequest, type ApiResponse } from "./_shared.js";
 import { isValidFileData as validateFileData } from "./_validation.mjs";
+import { createAttachmentPart } from "./_attachments.mjs";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS = 20;
@@ -25,7 +26,7 @@ const PERSONA_PROMPTS: Record<string, string> = {
   "ai-researcher": "You are TalkMate AI acting as an AI explorer for a student portfolio project. Explain LLMs, prompt design, streaming responses, and multimodal experiences in a simple way.",
   "friendly-companion": "You are TalkMate AI, a friendly student-focused assistant. Respond warmly, explain ideas simply, and encourage curiosity and steady progress.",
 };
-type FileData = { mimeType: string; data: string };
+type FileData = { name?: string; mimeType: string; data: string };
 type ChatMessage = { role: "user" | "assistant"; content: string; fileData?: FileData };
 type ChatPayload = { messages?: unknown; personaId?: unknown };
 let aiClient: GoogleGenAI | undefined;
@@ -53,7 +54,7 @@ function isValidMessage(message: unknown): message is ChatMessage {
 function toGeminiContents(messages: ChatMessage[]): Content[] {
   return messages.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
-    parts: [...(message.fileData ? [{ inlineData: { mimeType: message.fileData.mimeType, data: message.fileData.data } }] : []), { text: message.content }],
+    parts: [...(message.fileData ? [createAttachmentPart(message.fileData)] : []), { text: message.content }],
   }));
 }
 
