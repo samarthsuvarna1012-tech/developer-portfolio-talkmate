@@ -109,13 +109,13 @@ export const PORTFOLIO_PROJECTS: Project[] = [
     id: 'codemaker',
     title: 'CodeMaker AI',
     tagline: 'AI-Powered Software Engineering Workspace',
-    description: 'An AI software-engineering workspace being developed around a single-page chat and preview experience, project-aware code assistance, sandboxed standalone HTML preview, and GitHub repository import with safe branch-based uploads. The redesigned workspace is still in development; the public URL may show an earlier build.',
+    description: 'A deployed alpha AI software-engineering workspace with a single-page chat and preview experience, project-aware code assistance, sandboxed standalone HTML preview, generated-code application, and GitHub import with safe branch-based uploads. Live AI generation and authenticated GitHub operations still require validation.',
     category: 'DevTools',
     tags: ['React', 'TypeScript', 'Node.js', 'Gemini API', 'Coding Agent', 'GitHub Integration', 'Project Intelligence'],
     link: 'https://codemaker-ai.vercel.app/',
     githubUrl: 'https://github.com/samarthsuvarna1012-tech/codemaker-ai',
     isFeatured: true,
-    stats: 'Major Project • Unified Workspace in Development',
+    stats: 'Alpha • Unified Workspace Deployed',
     status: 'development',
     deployment: { provider: 'vercel', url: 'https://codemaker-ai.vercel.app/' }
   },
@@ -163,7 +163,7 @@ export const WORK_EXPERIENCE: ExperienceItem[] = [
     achievements: [
       'Built a portfolio to document projects, ideas, and the decisions behind them.',
       'Built TalkMate AI as a portfolio-integrated chat assistant with a React interface and server-side AI integration.',
-      'Started building CodeMaker AI, a unified software-engineering workspace with project-aware coding assistance, preview, and GitHub workflows.',
+      'Deployed an alpha version of CodeMaker AI, a unified software-engineering workspace with project-aware coding assistance, preview, and GitHub workflows.',
       'Refined project structure and UI patterns by shipping and iterating on real work.'
     ]
   },
