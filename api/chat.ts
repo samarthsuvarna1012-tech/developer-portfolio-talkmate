@@ -25,7 +25,7 @@ const PERSONA_PROMPTS: Record<string, string> = {
   "ai-researcher": "You are TalkMate AI acting as an AI explorer for a student portfolio project. Explain LLMs, prompt design, streaming responses, and multimodal experiences in a simple way.",
   "friendly-companion": "You are TalkMate AI, a friendly student-focused assistant. Respond warmly, explain ideas simply, and encourage curiosity and steady progress.",
 };
-type FileData = { mimeType: string; data: string };
+type FileData = { name?: string; mimeType: string; data: string };
 type ChatMessage = { role: "user" | "assistant"; content: string; fileData?: FileData };
 type ChatPayload = { messages?: unknown; personaId?: unknown };
 let aiClient: GoogleGenAI | undefined;
@@ -50,11 +50,29 @@ function isValidMessage(message: unknown): message is ChatMessage {
     && value.content.length <= MAX_MESSAGE_LENGTH && (value.fileData === undefined || isValidFileData(value.fileData));
 }
 
+const MAX_TEXT_ATTACHMENT_CHARACTERS = 60_000;
+
 function toGeminiContents(messages: ChatMessage[]): Content[] {
-  return messages.map((message) => ({
-    role: message.role === "assistant" ? "model" : "user",
-    parts: [...(message.fileData ? [{ inlineData: { mimeType: message.fileData.mimeType, data: message.fileData.data } }] : []), { text: message.content }],
-  }));
+  return messages.map((message) => {
+    const attachmentParts = message.fileData
+      ? message.fileData.mimeType === "text/plain" || message.fileData.mimeType === "text/markdown"
+        ? (() => {
+            const text = Buffer.from(message.fileData!.data, "base64").toString("utf8");
+            const fileName = typeof message.fileData!.name === "string"
+              ? message.fileData!.name.replace(/[\\r\\n]/g, " ").slice(0, 160)
+              : "attached text file";
+            const truncated = text.length > MAX_TEXT_ATTACHMENT_CHARACTERS;
+            return [{
+              text: `Attached text file (${fileName}):\\n\\n${text.slice(0, MAX_TEXT_ATTACHMENT_CHARACTERS)}${truncated ? "\\n\\n[Attachment truncated to 60,000 characters.]" : ""}`,
+            }];
+          })()
+        : [{ inlineData: { mimeType: message.fileData.mimeType, data: message.fileData.data } }]
+      : [];
+    return {
+      role: message.role === "assistant" ? "model" : "user",
+      parts: [...attachmentParts, { text: message.content }],
+    };
+  });
 }
 
 export default async function handler(request: ApiRequest, response: ApiResponse): Promise<void> {
