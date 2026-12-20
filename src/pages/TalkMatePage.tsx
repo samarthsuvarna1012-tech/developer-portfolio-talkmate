@@ -127,6 +127,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const recognitionRestartOnEndRef = useRef(false);
   const chatAbortControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
+  const storageErrorShownRef = useRef(false);
 
   // Stop an in-flight network request when TalkMate is unmounted.
   useEffect(() => {
@@ -150,8 +151,16 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
           : message),
       }));
       localStorage.setItem('talkmate_sessions_v1', JSON.stringify(sessionsForStorage));
+      storageErrorShownRef.current = false;
     } catch (e) {
       console.error('Failed saving chat sessions:', e);
+      if (!storageErrorShownRef.current) {
+        storageErrorShownRef.current = true;
+        setNotice({
+          type: 'error',
+          message: 'TalkMate could not save this conversation because browser storage is full or unavailable. Export your chats and remove older conversations to free space.',
+        });
+      }
     }
   }, [sessions]);
 
@@ -747,6 +756,29 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     }
 
     showNotice('success', `Exported all ${sessions.length} conversations. Attachment file contents were excluded.`);
+  };
+
+  const clearAllSessions = () => {
+    if (!window.confirm('Delete every saved TalkMate conversation from this browser? This cannot be undone.')) return;
+
+    chatAbortControllerRef.current?.abort();
+    chatAbortControllerRef.current = null;
+    setIsLoading(false);
+
+    const now = new Date().toISOString();
+    const replacementSession: ChatSession = {
+      id: `session-${Date.now()}`,
+      title: 'New Conversation',
+      messages: [DEFAULT_WELCOME_MSG],
+      personaId: selectedPersona.id,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setSessions([replacementSession]);
+    setActiveSessionId(replacementSession.id);
+    setSearchSessionQuery('');
+    setSessionDrawerOpen(false);
+    showNotice('success', 'All saved conversations were cleared from this browser.');
   };
 
   const clearChat = () => {
@@ -1383,6 +1415,14 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 </button>
               </div>
               <p className="text-[10px] text-slate-500 text-center">Exports include conversation text and attachment names, never attachment contents.</p>
+              <button
+                onClick={clearAllSessions}
+                className="w-full py-2 px-3 rounded-lg bg-red-950/30 hover:bg-red-950/60 border border-red-900/60 text-red-300 hover:text-red-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                title="Delete every saved conversation from this browser"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear all conversations
+              </button>
 
               {/* Search Bar */}
               <div className="relative">
