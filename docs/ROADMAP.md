@@ -33,16 +33,19 @@ A feature is **verified** only after its actual workflow and relevant tests pass
 - [x] Image/document attachment processing utilities and validation tests.
 - [x] Project data and deployment links.
 - [x] SEO metadata, robots.txt, and sitemap.
+- [x] LocalStorage-backed conversation sessions with message validation and attachment-content exclusion from persisted history.
+- [x] Conversation drawer with create, search, rename, delete, and current-session clear controls.
+- [x] Current-conversation Markdown export; JSON export code is present and omits attachment contents.
 - [~] Voice interaction: component exists; verify browser support, permissions, fallback, and complete user flow.
 - [~] Multimodal chat: attachment handling exists; verify provider-side image/document understanding before advertising full support.
 
 ## Phase 1 — TalkMate foundations
 
-- [ ] PT-01: Add robust conversation persistence with explicit user controls.
-- [ ] PT-02: Build conversation library: search, rename, delete, and organize.
+- [~] PT-01: LocalStorage persistence and delete/clear controls exist; improve recovery, storage limits, and optional cross-device persistence only if a free secure backend is available.
+- [x] PT-02: Conversation library with create, search, rename, delete, and current-session clear is implemented.
 - [ ] PT-03: Add user-controlled memory with inspect/edit/delete controls and clear retention rules.
 - [ ] PT-04: Add reliable context-window management and conversation summarization.
-- [ ] PT-05: Add export to Markdown and PDF.
+- [~] PT-05: Current-chat Markdown/JSON export exists; full archive Markdown/JSON export and storage-management controls are in PR #18 with CI verification underway. PDF export remains planned.
 - [ ] PT-06: Add custom instructions and response modes (general, learning, coding, research).
 - [ ] PT-07: Add clear provider/model status, quota errors, retry handling, and cancellation.
 
