@@ -3,7 +3,7 @@ import {
   Bot, Send, Mic, MicOff, Paperclip, Sparkles, Trash2, Download, Copy, Check, 
   ArrowLeft, Volume2, VolumeX, Code2, CheckSquare, Lightbulb, BookOpen, 
   RotateCcw, ShieldCheck, AlertCircle, RefreshCw, X, FileText, ChevronDown, Cpu, Activity,
-  MessageSquare, Plus, Edit2, Search, Briefcase, Layers, UploadCloud
+  MessageSquare, Plus, Edit2, Search, Briefcase, Layers, UploadCloud, Settings2
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { motion, AnimatePresence } from 'motion/react';
@@ -104,6 +104,15 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const [serverStatus, setServerStatus] = useState<{ status: string } | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'success'; message: string } | null>(null);
+  const [customInstructions, setCustomInstructions] = useState<string>(() => {
+    try {
+      return (localStorage.getItem('talkmate_custom_instructions_v1') || '').slice(0, 1_200);
+    } catch {
+      return '';
+    }
+  });
+  const [customInstructionsDraft, setCustomInstructionsDraft] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
@@ -142,6 +151,16 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       console.error('Failed saving chat sessions:', e);
     }
   }, [sessions]);
+
+  useEffect(() => {
+    try {
+      if (customInstructions) localStorage.setItem('talkmate_custom_instructions_v1', customInstructions);
+      else localStorage.removeItem('talkmate_custom_instructions_v1');
+    } catch (error) {
+      console.error('Failed saving TalkMate preferences:', error);
+      setNotice({ type: 'error', message: 'Assistant preferences could not be saved in this browser.' });
+    }
+  }, [customInstructions]);
 
   // Ensure window starts at top on mount
   useEffect(() => {
@@ -502,6 +521,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         body: JSON.stringify({
           messages: historyForApi,
           personaId: selectedPersona.id,
+          customInstructions,
         }),
         signal: requestController.signal,
       });
@@ -746,6 +766,18 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 {serverStatus?.status === 'ok' ? 'API Reachable' : 'Connecting'}
               </span>
             </div>
+
+            <button
+              onClick={() => {
+                setCustomInstructionsDraft(customInstructions);
+                setSettingsOpen(true);
+              }}
+              title="Assistant Preferences"
+              aria-label="Assistant Preferences"
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-cyan-300 transition-colors"
+            >
+              <Settings2 className="w-4 h-4" />
+            </button>
 
             <button
               onClick={() => downloadChatHistory('markdown')}
@@ -1364,6 +1396,79 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
               TalkMate AI Session Storage
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center">
+                  <Settings2 className="w-4 h-4 text-cyan-400" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-100 text-base">Assistant Preferences</h3>
+                  <p className="text-xs text-slate-400">Set response style and learning preferences</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition-colors"
+                aria-label="Close preferences"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <label className="block text-xs font-semibold text-slate-300" htmlFor="talkmate-custom-instructions">
+              Custom instructions
+            </label>
+            <textarea
+              id="talkmate-custom-instructions"
+              value={customInstructionsDraft}
+              onChange={(event) => setCustomInstructionsDraft(event.target.value)}
+              maxLength={1200}
+              rows={5}
+              placeholder="Example: Explain concepts step by step, use beginner-friendly language, and include a short example."
+              className="w-full resize-y rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-500/70 focus:outline-none text-sm text-slate-100 placeholder-slate-500 p-3"
+            />
+            <div className="flex items-center justify-between text-[10px] text-slate-500">
+              <span>Stored locally in this browser. Do not enter passwords or sensitive data.</span>
+              <span className="font-mono">{customInstructionsDraft.length}/1200</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <button
+                onClick={() => {
+                  setCustomInstructionsDraft('');
+                  setCustomInstructions('');
+                  setSettingsOpen(false);
+                  showNotice('success', 'Custom instructions cleared.');
+                }}
+                className="px-3 py-2 rounded-lg border border-slate-700 text-slate-400 hover:text-red-300 hover:border-red-800 text-xs font-semibold transition-colors"
+              >
+                Clear
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setSettingsOpen(false)}
+                  className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    setCustomInstructions(customInstructionsDraft.trim());
+                    setSettingsOpen(false);
+                    showNotice('success', 'Assistant preferences saved.');
+                  }}
+                  className="px-3 py-2 rounded-lg bg-gradient-to-r from-indigo-600 to-cyan-500 hover:from-indigo-500 hover:to-cyan-400 text-white text-xs font-bold transition-colors"
+                >
+                  Save preferences
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
