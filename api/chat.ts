@@ -59,11 +59,11 @@ function toGeminiContents(messages: ChatMessage[]): Content[] {
         ? (() => {
             const text = Buffer.from(message.fileData!.data, "base64").toString("utf8");
             const fileName = typeof message.fileData!.name === "string"
-              ? message.fileData!.name.replace(/[\\r\\n]/g, " ").slice(0, 160)
+              ? message.fileData!.name.replace(/[\r\n]/g, " ").slice(0, 160)
               : "attached text file";
             const truncated = text.length > MAX_TEXT_ATTACHMENT_CHARACTERS;
             return [{
-              text: `Attached text file (${fileName}):\\n\\n${text.slice(0, MAX_TEXT_ATTACHMENT_CHARACTERS)}${truncated ? "\\n\\n[Attachment truncated to 60,000 characters.]" : ""}`,
+              text: `Attached text file (${fileName}):\n\n${text.slice(0, MAX_TEXT_ATTACHMENT_CHARACTERS)}${truncated ? "\n\n[Attachment truncated to 60,000 characters.]" : ""}`,
             }];
           })()
         : [{ inlineData: { mimeType: message.fileData.mimeType, data: message.fileData.data } }]
