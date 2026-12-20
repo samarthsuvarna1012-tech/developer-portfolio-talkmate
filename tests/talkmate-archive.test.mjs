@@ -49,6 +49,25 @@ test('supports the earlier single-conversation JSON array format', () => {
   assert.equal(session.messages[1].role, 'assistant');
 });
 
+test('imports legacy attachment metadata but strips embedded base64 contents', () => {
+  const messages = [{
+    id: 'old',
+    role: 'user',
+    content: 'Review this image.',
+    timestamp: '10:00',
+    fileData: {
+      name: 'screenshot.png',
+      mimeType: 'image/png',
+      data: 'large-base64-payload-that-must-not-be-restored',
+    },
+  }];
+
+  const [session] = parseTalkMateArchive(JSON.stringify(messages), personas, personas[0]);
+  assert.equal(session.messages[0].fileData.name, 'screenshot.png');
+  assert.equal(session.messages[0].fileData.mimeType, 'image/png');
+  assert.equal(session.messages[0].fileData.data, '');
+});
+
 test('uses the default persona when an archive references an unknown persona', () => {
   const archive = { sessions: [{ title: 'Old', personaId: 'removed-persona', messages: [] }] };
   const [session] = parseTalkMateArchive(JSON.stringify(archive), personas, 'friendly-companion');
