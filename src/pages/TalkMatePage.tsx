@@ -93,7 +93,17 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     }];
   });
 
-  const [activeSessionId, setActiveSessionId] = useState<string>(() => sessions[0]?.id || 'session-default');
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => {
+    try {
+      const savedActiveSessionId = localStorage.getItem('talkmate_active_session_v1');
+      if (savedActiveSessionId && sessions.some((session) => session.id === savedActiveSessionId)) {
+        return savedActiveSessionId;
+      }
+    } catch {
+      // Session selection can fall back to the newest conversation when storage is unavailable.
+    }
+    return sessions[0]?.id || 'session-default';
+  });
   const [sessionDrawerOpen, setSessionDrawerOpen] = useState(false);
   const [searchSessionQuery, setSearchSessionQuery] = useState('');
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -163,6 +173,14 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       }
     }
   }, [sessions]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('talkmate_active_session_v1', activeSessionId);
+    } catch (error) {
+      console.error('Failed saving active TalkMate session:', error);
+    }
+  }, [activeSessionId]);
 
   // Ensure window starts at top on mount
   useEffect(() => {
