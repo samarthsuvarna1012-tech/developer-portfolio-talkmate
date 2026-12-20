@@ -89,7 +89,9 @@ export function parseTalkMateArchive(rawJson, validPersonaIds, fallbackPersonaId
         timestamp: safeTimestamp(rawMessage.timestamp, now),
       };
 
-      const attachment = rawMessage.attachment;
+      // Accept metadata from both the archive export and the legacy raw-message export.
+      // Never copy `data`, even if an older export embedded base64 bytes.
+      const attachment = rawMessage.attachment ?? rawMessage.fileData;
       if (attachment && typeof attachment === 'object') {
         const name = safeText(attachment.name, 180);
         const mimeType = safeText(attachment.mimeType, 100);
