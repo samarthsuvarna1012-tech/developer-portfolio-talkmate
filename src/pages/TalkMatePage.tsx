@@ -181,6 +181,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       if (e.key === 'Escape') {
         setActiveModal(null);
         setSessionDrawerOpen(false);
+        setSettingsOpen(false);
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setActiveModal((prev) => (prev ? null : 'persona'));
