@@ -41,12 +41,12 @@ A feature is **verified** only after its actual workflow and relevant tests pass
 
 ## Phase 1 — TalkMate foundations
 
-- [~] PT-01: LocalStorage persistence and delete/clear controls exist; improve recovery, storage limits, and optional cross-device persistence only if a free secure backend is available.
+- [~] PT-01: LocalStorage persistence, active-session restore, storage-failure notice, and delete/clear controls exist; improve recovery, storage limits, and optional cross-device persistence only if a free secure backend is available.
 - [x] PT-02: Conversation library with create, search, rename, delete, and current-session clear is implemented.
 - [ ] PT-03: Add user-controlled memory with inspect/edit/delete controls and clear retention rules.
 - [ ] PT-04: Add reliable context-window management and conversation summarization.
-- [~] PT-05: Current-chat Markdown/JSON export exists; full archive Markdown/JSON export and storage-management controls are in PR #18 with CI verification underway. PDF export remains planned.
-- [ ] PT-06: Add custom instructions and response modes (general, learning, coding, research).
+- [~] PT-05: Current-chat Markdown/JSON export exists; full archive Markdown/JSON export, attachment-content exclusion, and storage-management controls are in PR #18 (CI passed; merge/manual browser validation pending). PDF export remains planned.
+- [~] PT-06: Persona-based response modes exist; user-controlled custom instructions are implemented in PR #19 with CI pending.
 - [ ] PT-07: Add clear provider/model status, quota errors, retry handling, and cancellation.
 
 ## Phase 2 — TalkMate intelligence
