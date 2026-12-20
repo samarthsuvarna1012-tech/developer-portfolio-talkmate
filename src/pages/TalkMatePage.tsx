@@ -665,9 +665,12 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     let extension: string;
 
     if (type === 'json') {
-      const exportableMessages = messages.map(({ fileData, isStreaming, ...message }) => ({
-        ...message,
-        ...(fileData ? { attachment: { name: fileData.name, mimeType: fileData.mimeType, contentsIncluded: false } } : {}),
+      const exportableMessages = messages.map((message) => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        timestamp: message.timestamp,
+        ...(message.fileData ? { attachment: { name: message.fileData.name, mimeType: message.fileData.mimeType, contentsIncluded: false } } : {}),
       }));
       blob = new Blob([JSON.stringify(exportableMessages, null, 2)], { type: 'application/json' });
       extension = 'json';
@@ -702,9 +705,12 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
           personaName: personaName(session.personaId),
           createdAt: session.createdAt,
           updatedAt: session.updatedAt,
-          messages: session.messages.map(({ fileData, isStreaming, ...message }) => ({
-            ...message,
-            ...(fileData ? { attachment: { name: fileData.name, mimeType: fileData.mimeType, contentsIncluded: false } } : {}),
+          messages: session.messages.map((message) => ({
+            id: message.id,
+            role: message.role,
+            content: message.content,
+            timestamp: message.timestamp,
+            ...(message.fileData ? { attachment: { name: message.fileData.name, mimeType: message.fileData.mimeType, contentsIncluded: false } } : {}),
           })),
         })),
       };
