@@ -33,3 +33,19 @@ test("rejects files larger than the 3 MiB limit", () => {
   const oversized = Buffer.concat([Buffer.from("%PDF-1.7"), Buffer.alloc(3 * 1024 * 1024)]);
   assert.equal(isValidFileData({ mimeType: "application/pdf", data: encode(oversized) }), false);
 });
+
+import { isValidCustomInstructions } from "./_validation.mjs";
+
+test("accepts omitted, empty, and bounded custom instructions", () => {
+  assert.equal(isValidCustomInstructions(undefined), true);
+  assert.equal(isValidCustomInstructions(""), true);
+  assert.equal(isValidCustomInstructions("Use concise explanations."), true);
+  assert.equal(isValidCustomInstructions("x".repeat(1_200)), true);
+});
+
+test("rejects malformed, oversized, and null-byte custom instructions", () => {
+  assert.equal(isValidCustomInstructions(null), false);
+  assert.equal(isValidCustomInstructions({ preference: "concise" }), false);
+  assert.equal(isValidCustomInstructions("x".repeat(1_201)), false);
+  assert.equal(isValidCustomInstructions("hello\\0world"), false);
+});
