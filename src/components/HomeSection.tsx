@@ -10,8 +10,7 @@ interface HomeSectionProps {
 export const HomeSection: React.FC<HomeSectionProps> = ({ onNavigate }) => {
   return (
     <section id="home" className="section-anchor relative pt-28 pb-24 sm:pt-32 sm:pb-28 md:pt-40 md:pb-32 overflow-hidden bg-[rgba(4,8,22,0.48)]">
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[620px] h-[620px] bg-[rgba(125,211,252,0.08)] rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-1/3 right-8 sm:right-16 w-[360px] h-[360px] bg-[rgba(167,139,250,0.08)] rounded-full blur-[110px] pointer-events-none" />
+      <div className="portfolio-hero-glow" aria-hidden="true" />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[var(--bg-canvas)] to-transparent pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -84,7 +83,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ onNavigate }) => {
             transition={{ duration: 0.5, delay: 0.15 }}
             className="lg:col-span-5"
           >
-            <div className="relative rounded-[1.35rem] bg-[linear-gradient(180deg,rgba(15,23,42,0.82),rgba(4,8,22,0.8))] p-6 border border-[var(--border-strong)] shadow-[0_30px_80px_rgba(2,12,27,0.42)] backdrop-blur-md space-y-5">
+            <div className="relative rounded-[1.35rem] bg-[linear-gradient(180deg,rgba(15,23,42,0.82),rgba(4,8,22,0.8))] p-6 border border-[var(--border-strong)] shadow-[0_30px_80px_rgba(2,12,27,0.42)] backdrop-blur-sm space-y-5">
               
               <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
                 <div className="flex items-center gap-3">
