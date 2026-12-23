@@ -48,7 +48,8 @@ test('portfolio navigation, project discovery, and return-to-top remain availabl
   const projects = await source('src/components/ProjectsSection.tsx');
   const footer = await source('src/components/Footer.tsx');
   assert.match(navbar, /mobileMenuOpen/);
-  assert.match(navbar, /handleNavClick\(item\.path, e\)/);\n  assert.match(navbar, /onNavigate\(path\)/);
+  assert.match(navbar, /handleNavClick\(item\.path, e\)/);
+  assert.match(navbar, /onNavigate\(path\)/);
   assert.match(projects, /activeCategory/);
   assert.match(projects, /searchQuery/);
   assert.match(footer, /scrollTo\(\{ top: 0, behavior: 'smooth' \}\)/);
