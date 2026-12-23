@@ -12,7 +12,8 @@ const getQuality = (): Quality => {
   return memory >= 8 && cores >= 8 ? 'high' : 'medium';
 };
 
-const PARTICLES: Record<Quality, number> = { high: 7000, medium: 3800, low: 1200 };
+// Keep the ambient field visually rich without spending the frame budget on excess points.
+const PARTICLES: Record<Quality, number> = { high: 2400, medium: 1200, low: 400 };
 
 function NeuralField({ quality, reducedMotion }: { quality: Quality; reducedMotion: boolean }) {
   const points = useRef<THREE.Points>(null);
@@ -137,5 +138,5 @@ export default function Interactive3DBackground() {
   }, []);
 
   if (!enabled) return null;
-  return <div className="three-background" aria-hidden="true"><BackgroundErrorBoundary><Canvas dpr={quality === 'low' ? [1, 1] : [1, 1.5]} frameloop={paused ? 'never' : 'always'} gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }} camera={{ position: [0, 0, 10], fov: 52 }}><NeuralField quality={quality} reducedMotion={reducedMotion} /></Canvas></BackgroundErrorBoundary></div>;
+  return <div className="three-background" aria-hidden="true"><BackgroundErrorBoundary><Canvas dpr={quality === 'high' ? [1, 1.25] : [1, 1]} frameloop={paused || reducedMotion ? 'never' : 'always'} gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }} camera={{ position: [0, 0, 10], fov: 52 }}><NeuralField quality={quality} reducedMotion={reducedMotion} /></Canvas></BackgroundErrorBoundary></div>;
 }

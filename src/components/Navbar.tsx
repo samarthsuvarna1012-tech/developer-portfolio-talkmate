@@ -38,8 +38,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, onOpenG
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? 'bg-[rgba(4,8,22,0.82)] backdrop-blur-xl border-b border-[var(--border-subtle)] shadow-[0_12px_30px_rgba(2,6,23,0.24)] py-3'
-          : 'bg-[rgba(4,8,22,0.58)] backdrop-blur-md py-4 border-b border-[var(--border-subtle)]'
+          ? 'bg-[rgba(4,8,22,0.82)] backdrop-blur-sm border-b border-[var(--border-subtle)] shadow-[0_12px_30px_rgba(2,6,23,0.24)] py-3'
+          : 'bg-[rgba(4,8,22,0.58)] backdrop-blur-sm py-4 border-b border-[var(--border-subtle)]'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
@@ -63,7 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, onOpenG
           </div>
         </button>
 
-        <nav className="hidden md:flex shrink-0 items-center gap-1.5 bg-[rgba(15,23,42,0.78)] p-1.5 rounded-full border border-[var(--border-subtle)] backdrop-blur-md relative">
+        <nav className="hidden md:flex shrink-0 items-center gap-1.5 bg-[rgba(15,23,42,0.78)] p-1.5 rounded-full border border-[var(--border-subtle)] backdrop-blur-sm relative">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentPath === item.path;
@@ -128,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, onOpenG
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
-          className="md:hidden bg-[rgba(15,23,42,0.96)] border-b border-[var(--border-subtle)] px-4 py-4 space-y-2.5 backdrop-blur-xl shadow-2xl"
+          className="md:hidden bg-[rgba(15,23,42,0.96)] border-b border-[var(--border-subtle)] px-4 py-4 space-y-2.5 backdrop-blur-sm shadow-2xl"
         >
           {navItems.map((item) => {
             const Icon = item.icon;

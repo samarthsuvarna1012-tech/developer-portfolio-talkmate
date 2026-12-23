@@ -488,3 +488,275 @@ svg {
   animation: floatParticle 8s ease-in-out infinite;
 }
 
+
+
+/* Lightweight cursor-reactive ambient orbs. No idle animation loop or layout work. */
+.cursor-orbs-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.cursor-orbs-layer[data-visible="true"] {
+  opacity: 1;
+}
+
+.cursor-orb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: block;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate3d(var(--cursor-x, -100px), var(--cursor-y, -100px), 0) translate(-50%, -50%);
+}
+
+.cursor-orb--outer {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  background: rgba(56, 189, 248, 0.025);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.08);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cursor-orb--middle {
+  width: 17px;
+  height: 17px;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  box-shadow: 0 0 16px rgba(167, 139, 250, 0.16);
+  transition: transform 155ms ease-out;
+}
+
+.cursor-orb--core {
+  width: 6px;
+  height: 6px;
+  background: rgba(186, 230, 253, 0.9);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+  transition: transform 65ms linear;
+}
+
+@media (pointer: coarse), (max-width: 767px), (prefers-reduced-motion: reduce) {
+  .cursor-orbs-layer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-orb {
+    transition: none;
+    will-change: auto;
+  }
+}
+
+/* Keep ambient layers behind readable interface content. */
+.portfolio-app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.portfolio-app-shell > .three-background,
+.portfolio-app-shell > .cursor-orbs-layer {
+  z-index: 0;
+}
+
+.portfolio-app-shell > main,
+.portfolio-app-shell > footer {
+  position: relative;
+  z-index: 1;
+}
+
+.portfolio-app-shell > header {
+  z-index: 50;
+}
+
+
+/* Static ambient hero lighting avoids large, continuously composited blur layers. */
+.portfolio-hero-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 38rem 30rem at 50% 24%, rgba(125, 211, 252, 0.09), transparent 72%),
+    radial-gradient(ellipse 24rem 24rem at 88% 38%, rgba(167, 139, 250, 0.075), transparent 72%);
+}
+
+@media (max-width: 767px) {
+  .portfolio-hero-glow {
+    background:
+      radial-gradient(ellipse 26rem 22rem at 50% 20%, rgba(125, 211, 252, 0.075), transparent 72%),
+      radial-gradient(ellipse 18rem 18rem at 100% 44%, rgba(167, 139, 250, 0.055), transparent 72%);
+  }
+}
+
+.portfolio-project-card {
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .portfolio-project-card:hover {
+    transform: translateY(-3px);
+  }
+}
+
+.portfolio-project-card:focus-within {
+  border-color: rgba(125, 211, 252, 0.38);
+}
+
+
+/* Stage 2 — polished visual hierarchy and restrained interaction surfaces. */
+:root {
+  --portfolio-surface: rgba(11, 18, 32, 0.84);
+  --portfolio-surface-raised: rgba(17, 27, 46, 0.9);
+  --portfolio-line: rgba(148, 163, 184, 0.14);
+  --portfolio-line-accent: rgba(125, 211, 252, 0.3);
+  --portfolio-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.portfolio-app-shell > header {
+  border-color: var(--portfolio-line);
+  background: rgba(4, 8, 22, 0.84);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.portfolio-app-shell button,
+.portfolio-app-shell a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.portfolio-app-shell button:focus-visible,
+.portfolio-app-shell a:focus-visible,
+.talkmate-shell button:focus-visible,
+.talkmate-shell a:focus-visible,
+.talkmate-shell textarea:focus-visible {
+  outline: 2px solid rgba(125, 211, 252, 0.78);
+  outline-offset: 3px;
+}
+
+.portfolio-project-card {
+  border-color: var(--portfolio-line);
+  background-color: var(--portfolio-surface);
+  box-shadow: 0 16px 42px rgba(2, 6, 23, 0.22);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .portfolio-project-card:hover {
+    border-color: var(--portfolio-line-accent);
+    box-shadow: 0 20px 48px rgba(2, 6, 23, 0.3), 0 0 0 1px rgba(125, 211, 252, 0.05);
+  }
+}
+
+.talkmate-shell {
+  background-color: #050b18;
+}
+
+.talkmate-topbar {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.talkmate-core-panel,
+.talkmate-controlbar,
+.talkmate-chat-panel,
+.talkmate-architecture > div {
+  box-shadow: 0 16px 44px rgba(1, 5, 16, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.talkmate-chat-panel textarea {
+  border-color: rgba(125, 211, 252, 0.16);
+  background: rgba(3, 9, 20, 0.72);
+}
+
+.talkmate-chat-panel textarea:focus {
+  border-color: rgba(125, 211, 252, 0.48);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.08);
+  outline: none;
+}
+
+@media (max-width: 767px) {
+  .portfolio-app-shell > header {
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+  }
+
+  .talkmate-topbar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(5, 13, 27, 0.96) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-project-card,
+  .talkmate-topbar button,
+  .talkmate-controlbar button,
+  .talkmate-chat-panel button {
+    transition: none !important;
+  }
+}
+
+
+/* Stage 4 — reduce decorative work on touch-first and narrow devices. */
+.talkmate-nebula-glow {
+  contain: paint;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .talkmate-nebula-glow {
+    filter: blur(44px) !important;
+    opacity: 0.58;
+    animation: none !important;
+  }
+
+  .talkmate-shell .animate-ring-1-fast,
+  .talkmate-shell .animate-ring-2-fast,
+  .talkmate-shell .animate-ring-3-fast,
+  .talkmate-shell .animate-ring-4-fast,
+  .talkmate-shell .animate-ring-5-fast,
+  .talkmate-shell .animate-ring-6-fast,
+  .talkmate-shell .animate-ring-7-fast,
+  .talkmate-shell .animate-ring-8-fast {
+    animation-duration: 30s !important;
+  }
+
+  .talkmate-core-panel,
+  .talkmate-controlbar,
+  .talkmate-chat-panel,
+  .talkmate-architecture > div {
+    box-shadow: 0 10px 26px rgba(1, 5, 16, 0.2);
+  }
+}
+
+@media (max-width: 420px) {
+  .talkmate-workspace {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .talkmate-chat-panel {
+    border-radius: 1rem;
+  }
+
+  .talkmate-controlbar {
+    padding: 0.75rem;
+  }
+}
+
+
+/* Promote the cursor trail only while it is active; release layers when hidden. */
+.cursor-orbs-layer {
+  contain: layout paint;
+}
+
+.cursor-orbs-layer[data-visible="true"] .cursor-orb {
+  will-change: transform;
+}
