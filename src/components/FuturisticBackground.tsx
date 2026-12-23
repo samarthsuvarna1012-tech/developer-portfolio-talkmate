@@ -129,7 +129,7 @@ export const FuturisticBackground: React.FC = React.memo(() => {
     <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full opacity-90" />
 
-      <div ref={containerRef} className="absolute inset-0 pointer-events-none transition-transform duration-75 ease-out">
+      <div ref={containerRef} className="absolute inset-0 pointer-events-none">
         <div
           className="talkmate-nebula-glow absolute top-[15%] left-[5%] w-[55vw] h-[55vw] max-w-[650px] max-h-[650px] rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.18)_0%,rgba(99,102,241,0.08)_50%,transparent_75%)] blur-[120px] pointer-events-none animate-pulse"
           style={{ animationDuration: '10s' }}
