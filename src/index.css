@@ -565,9 +565,14 @@ svg {
   z-index: 0;
 }
 
-.portfolio-app-shell > :not(.three-background):not(.cursor-orbs-layer) {
+.portfolio-app-shell > main,
+.portfolio-app-shell > footer {
   position: relative;
   z-index: 1;
+}
+
+.portfolio-app-shell > header {
+  z-index: 50;
 }
 
 
