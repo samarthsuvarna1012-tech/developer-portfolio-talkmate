@@ -38,17 +38,23 @@ export function CursorOrbs() {
       });
     };
 
+    const handlePointerOut = (event: PointerEvent) => {
+      if (!event.relatedTarget) hide();
+    };
+
     const handleVisibility = () => {
       if (document.visibilityState !== 'visible') hide();
     };
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('blur', hide);
+    window.addEventListener('pointerout', handlePointerOut);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('blur', hide);
+      window.removeEventListener('pointerout', handlePointerOut);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (frame) window.cancelAnimationFrame(frame);
     };
