@@ -704,3 +704,50 @@ svg {
     transition: none !important;
   }
 }
+
+
+/* Stage 4 — reduce decorative work on touch-first and narrow devices. */
+.talkmate-nebula-glow {
+  contain: paint;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .talkmate-nebula-glow {
+    filter: blur(44px) !important;
+    opacity: 0.58;
+    animation: none !important;
+  }
+
+  .talkmate-shell .animate-ring-1-fast,
+  .talkmate-shell .animate-ring-2-fast,
+  .talkmate-shell .animate-ring-3-fast,
+  .talkmate-shell .animate-ring-4-fast,
+  .talkmate-shell .animate-ring-5-fast,
+  .talkmate-shell .animate-ring-6-fast,
+  .talkmate-shell .animate-ring-7-fast,
+  .talkmate-shell .animate-ring-8-fast {
+    animation-duration: 30s !important;
+  }
+
+  .talkmate-core-panel,
+  .talkmate-controlbar,
+  .talkmate-chat-panel,
+  .talkmate-architecture > div {
+    box-shadow: 0 10px 26px rgba(1, 5, 16, 0.2);
+  }
+}
+
+@media (max-width: 420px) {
+  .talkmate-workspace {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .talkmate-chat-panel {
+    border-radius: 1rem;
+  }
+
+  .talkmate-controlbar {
+    padding: 0.75rem;
+  }
+}
