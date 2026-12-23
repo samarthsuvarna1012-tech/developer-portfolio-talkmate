@@ -131,15 +131,15 @@ export const FuturisticBackground: React.FC = React.memo(() => {
 
       <div ref={containerRef} className="absolute inset-0 pointer-events-none transition-transform duration-75 ease-out">
         <div
-          className="absolute top-[15%] left-[5%] w-[55vw] h-[55vw] max-w-[650px] max-h-[650px] rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.18)_0%,rgba(99,102,241,0.08)_50%,transparent_75%)] blur-[120px] pointer-events-none animate-pulse"
+          className="talkmate-nebula-glow absolute top-[15%] left-[5%] w-[55vw] h-[55vw] max-w-[650px] max-h-[650px] rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.18)_0%,rgba(99,102,241,0.08)_50%,transparent_75%)] blur-[120px] pointer-events-none animate-pulse"
           style={{ animationDuration: '10s' }}
         />
         <div
-          className="absolute top-[35%] right-[-5%] w-[50vw] h-[50vw] max-w-[600px] max-h-[600px] rounded-full bg-[radial-gradient(circle,rgba(167,139,250,0.14)_0%,rgba(14,165,233,0.07)_55%,transparent_75%)] blur-[130px] pointer-events-none animate-pulse"
+          className="talkmate-nebula-glow absolute top-[35%] right-[-5%] w-[50vw] h-[50vw] max-w-[600px] max-h-[600px] rounded-full bg-[radial-gradient(circle,rgba(167,139,250,0.14)_0%,rgba(14,165,233,0.07)_55%,transparent_75%)] blur-[130px] pointer-events-none animate-pulse"
           style={{ animationDuration: '14s', animationDelay: '2s' }}
         />
         <div
-          className="absolute -bottom-[10%] left-[25%] w-[45vw] h-[45vw] max-w-[550px] max-h-[550px] rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.12)_0%,rgba(6,182,212,0.08)_50%,transparent_75%)] blur-[140px] pointer-events-none animate-pulse"
+          className="talkmate-nebula-glow absolute -bottom-[10%] left-[25%] w-[45vw] h-[45vw] max-w-[550px] max-h-[550px] rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.12)_0%,rgba(6,182,212,0.08)_50%,transparent_75%)] blur-[140px] pointer-events-none animate-pulse"
           style={{ animationDuration: '16s', animationDelay: '4s' }}
         />
       </div>
