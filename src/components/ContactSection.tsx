@@ -106,7 +106,7 @@ export const ContactSection: React.FC = () => {
             </p>
 
             <div className="space-y-4 pt-4">
-              <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-950/60 border border-slate-800 backdrop-blur-md">
+              <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-950/60 border border-slate-800 backdrop-blur-sm">
                 <div className="w-10 h-10 rounded-lg bg-indigo-950/80 border border-indigo-800/50 flex items-center justify-center text-cyan-400">
                   <Mail className="w-5 h-5" />
                 </div>
@@ -118,7 +118,7 @@ export const ContactSection: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-950/60 border border-slate-800 backdrop-blur-md">
+              <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-950/60 border border-slate-800 backdrop-blur-sm">
                 <div className="w-10 h-10 rounded-lg bg-indigo-950/80 border border-indigo-800/50 flex items-center justify-center text-cyan-400">
                   <MapPin className="w-5 h-5" />
                 </div>
@@ -137,7 +137,7 @@ export const ContactSection: React.FC = () => {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="lg:col-span-7 bg-[rgba(15,23,42,0.72)] p-6 sm:p-8 rounded-2xl border border-[var(--border-subtle)] shadow-[0_24px_50px_rgba(2,6,23,0.26)] backdrop-blur-md"
+            className="lg:col-span-7 bg-[rgba(15,23,42,0.72)] p-6 sm:p-8 rounded-2xl border border-[var(--border-subtle)] shadow-[0_24px_50px_rgba(2,6,23,0.26)] backdrop-blur-sm"
           >
             {submitted ? (
               <div className="py-12 text-center space-y-3">
