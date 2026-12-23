@@ -160,7 +160,7 @@ export default function App() {
 
   return (
     <div className="portfolio-app-shell min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col selection:bg-[var(--accent-strong)] selection:text-[var(--bg-canvas)] font-sans antialiased">
-      <Suspense fallback={null}><Interactive3DBackground /></Suspense>
+      <Suspense fallback={null}>{currentPath !== '/talkmate' && <Interactive3DBackground />}</Suspense>
       <CursorOrbs />
       <a
         href="#main-content"
