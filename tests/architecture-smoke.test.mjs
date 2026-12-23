@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const source = async (path) => readFile(resolve(root, path), 'utf8');
+
+test('portfolio routes keep TalkMate lazy-loaded and directly addressable', async () => {
+  const app = await source('src/App.tsx');
+  assert.match(app, /path\.startsWith\('\/talkmate'\)/);
+  assert.match(app, /lazy\(\(\) => import\('\.\/pages\/TalkMatePage'\)/);
+  assert.match(app, /window\.history\.pushState/);
+  assert.match(app, /window\.addEventListener\('popstate'/);
+});
+
+test('TalkMate retains session persistence safeguards and request cancellation', async () => {
+  const talkMate = await source('src/pages/TalkMatePage.tsx');
+  assert.match(talkMate, /talkmate_sessions_v1/);
+  assert.match(talkMate, /sessionsForStorage/);
+  assert.match(talkMate, /AbortController/);
+  assert.match(talkMate, /chatAbortControllerRef\.current\?\.abort\(\)/);
+  assert.match(talkMate, /setAttachedFile/);
+  assert.match(talkMate, /setSelectedPersona/);
+});
+
+test('global styles retain design tokens, visible focus, reduced motion, and TalkMate isolation', async () => {
+  const css = await source('src/index.css');
+  assert.match(css, /--bg-canvas/);
+  assert.match(css, /--text-primary/);
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(css, /\.talkmate-shell/);
+});
+
+test('3D background keeps low-resource and WebGL fallback paths', async () => {
+  const background = await source('src/components/Interactive3DBackground.tsx');
+  assert.match(background, /type Quality = 'high' \| 'medium' \| 'low'/);
+  assert.match(background, /deviceMemory/);
+  assert.match(background, /supportsWebGL/);
+  assert.match(background, /setEnabled\(supportsWebGL\)/);
+  assert.match(background, /visibilitychange/);
+});
+
+test('portfolio navigation, project discovery, and return-to-top remain available', async () => {
+  const navbar = await source('src/components/Navbar.tsx');
+  const projects = await source('src/components/ProjectsSection.tsx');
+  const footer = await source('src/components/Footer.tsx');
+  assert.match(navbar, /mobileMenuOpen/);
+  assert.match(navbar, /handleNavClick\(item\.path, e\)/);
+  assert.match(navbar, /onNavigate\(path\)/);
+  assert.match(projects, /activeCategory/);
+  assert.match(projects, /searchQuery/);
+  assert.match(footer, /scrollTo\(\{ top: 0, behavior: 'smooth' \}\)/);
+});
