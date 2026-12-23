@@ -101,7 +101,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const [attachedFile, setAttachedFile] = useState<{ name: string; mimeType: string; data: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
-  const [serverStatus, setServerStatus] = useState<{ status: string } | null>(null);
+  const [serverStatus, setServerStatus] = useState<{ status: string; provider?: string; model?: string; aiConfigured?: boolean } | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'success'; message: string } | null>(null);
 
@@ -151,9 +151,15 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   // Check server health on mount
   useEffect(() => {
     fetch('/api/health')
-      .then((res) => res.json())
-      .then((data) => setServerStatus(data))
-      .catch((err) => console.error('Failed health check:', err));
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error('Health check failed');
+        setServerStatus(data);
+      })
+      .catch((err) => {
+        console.error('Failed health check:', err);
+        setServerStatus({ status: 'unavailable', aiConfigured: false });
+      });
   }, []);
 
   // Keyboard shortcut listeners (Cmd/Ctrl + Enter to send, ESC to close drawer, Cmd/Ctrl + K for modals)
@@ -740,10 +746,19 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
 
           {/* Controls & Server Status */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800 text-xs font-mono">
-              <span className={`w-2 h-2 rounded-full shrink-0 ${serverStatus?.status === 'ok' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800 text-xs font-mono"
+              title={serverStatus?.status === 'ok'
+                ? `API reachable. ${serverStatus.aiConfigured ? 'Provider key is configured.' : 'Provider key is not configured.'} Provider connectivity is not tested by this check.`
+                : 'The API health endpoint could not be reached.'}
+              role="status"
+              aria-live="polite"
+            >
+              <span className={`w-2 h-2 rounded-full shrink-0 ${serverStatus?.status !== 'ok' ? 'bg-red-400' : serverStatus.aiConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`} />
               <span className="text-slate-400 whitespace-nowrap text-[11px] hidden sm:inline">
-                {serverStatus?.status === 'ok' ? 'API Reachable' : 'Connecting'}
+                {serverStatus?.status !== 'ok'
+                  ? 'API Unavailable'
+                  : serverStatus.aiConfigured ? 'AI Key Configured' : 'AI Not Configured'}
               </span>
             </div>
 
