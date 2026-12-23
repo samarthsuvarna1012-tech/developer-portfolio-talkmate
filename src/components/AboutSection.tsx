@@ -50,7 +50,7 @@ export const AboutSection: React.FC = () => {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.35, delay: idx * 0.05 }}
-                  className="p-5 rounded-2xl bg-[rgba(2,6,23,0.68)] border border-[var(--border-subtle)] hover:border-[rgba(125,211,252,0.28)] transition-all hover:-translate-y-1 group backdrop-blur-md shadow-[0_18px_45px_rgba(2,6,23,0.2)]"
+                  className="p-5 rounded-2xl bg-[rgba(2,6,23,0.68)] border border-[var(--border-subtle)] hover:border-[rgba(125,211,252,0.28)] transition-all hover:-translate-y-1 group backdrop-blur-sm shadow-[0_18px_45px_rgba(2,6,23,0.2)]"
                 >
                   <div className="w-10 h-10 rounded-xl bg-[rgba(125,211,252,0.08)] border border-[rgba(125,211,252,0.18)] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                     <Icon className="w-5 h-5 text-[var(--accent)] group-hover:text-[var(--accent-strong)] transition-colors" />
@@ -88,7 +88,7 @@ export const AboutSection: React.FC = () => {
                   <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
                 </div>
 
-                <div className="p-6 rounded-2xl bg-[rgba(2,6,23,0.75)] border border-[var(--border-subtle)] backdrop-blur-md shadow-[0_24px_60px_rgba(2,6,23,0.18)] hover:border-[rgba(125,211,252,0.18)] transition-all">
+                <div className="p-6 rounded-2xl bg-[rgba(2,6,23,0.75)] border border-[var(--border-subtle)] backdrop-blur-sm shadow-[0_24px_60px_rgba(2,6,23,0.18)] hover:border-[rgba(125,211,252,0.18)] transition-all">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                     <div>
                       <h5 className="text-lg font-bold text-[var(--text-primary)]">{exp.role}</h5>
