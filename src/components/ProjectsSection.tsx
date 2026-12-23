@@ -134,7 +134,7 @@ export const ProjectsSection: React.FC<ProjectsSectionProps> = ({ onNavigate }) 
                   className={`relative rounded-[1.35rem] p-6 sm:p-8 flex flex-col justify-between transition-all duration-300 ${
                     isTalkMate
                       ? 'bg-gradient-to-b from-indigo-950/60 via-slate-900/80 to-slate-950 border-2 border-indigo-500/50 shadow-[0_24px_70px_rgba(2,6,23,0.42)] ring-1 ring-cyan-500/30'
-                      : 'bg-slate-900/60 backdrop-blur-md border border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/90 hover:shadow-[0_20px_50px_rgba(2,6,23,0.28)]'
+                      : 'bg-slate-900/60 backdrop-blur-sm border border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/90 hover:shadow-[0_20px_50px_rgba(2,6,23,0.28)]'
                   }`}
                 >
                   {/* Featured Badge for TalkMate AI */}
