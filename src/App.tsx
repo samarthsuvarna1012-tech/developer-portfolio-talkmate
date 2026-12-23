@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { CursorOrbs } from './components/CursorOrbs';
 import { motion, AnimatePresence } from 'motion/react';
 import { RoutePath } from './types';
 import { Navbar } from './components/Navbar';
@@ -11,7 +12,6 @@ import { ContactSection } from './components/ContactSection';
 const TalkMatePage = lazy(() => import('./pages/TalkMatePage').then((module) => ({ default: module.TalkMatePage })));
 const GlobalAIVoiceWidget = lazy(() => import('./components/GlobalAIVoiceWidget').then((module) => ({ default: module.GlobalAIVoiceWidget })));
 const Interactive3DBackground = lazy(() => import('./components/Interactive3DBackground'));
-import { CursorOrbs } from './components/CursorOrbs';
 
 export default function App() {
   const [isVoiceAgentActive, setIsVoiceAgentActive] = useState(false);
