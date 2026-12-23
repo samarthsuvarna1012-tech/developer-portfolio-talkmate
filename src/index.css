@@ -553,3 +553,19 @@ svg {
     will-change: auto;
   }
 }
+
+/* Keep ambient layers behind readable interface content. */
+.portfolio-app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.portfolio-app-shell > .three-background,
+.portfolio-app-shell > .cursor-orbs-layer {
+  z-index: 0;
+}
+
+.portfolio-app-shell > :not(.three-background):not(.cursor-orbs-layer) {
+  position: relative;
+  z-index: 1;
+}
