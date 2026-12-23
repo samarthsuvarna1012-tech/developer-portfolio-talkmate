@@ -513,7 +513,6 @@ svg {
   border-radius: 9999px;
   pointer-events: none;
   transform: translate3d(var(--cursor-x, -100px), var(--cursor-y, -100px), 0) translate(-50%, -50%);
-  will-change: transform;
 }
 
 .cursor-orb--outer {
@@ -750,4 +749,14 @@ svg {
   .talkmate-controlbar {
     padding: 0.75rem;
   }
+}
+
+
+/* Promote the cursor trail only while it is active; release layers when hidden. */
+.cursor-orbs-layer {
+  contain: layout paint;
+}
+
+.cursor-orbs-layer[data-visible="true"] .cursor-orb {
+  will-change: transform;
 }
