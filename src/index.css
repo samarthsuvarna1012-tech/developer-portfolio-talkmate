@@ -569,3 +569,22 @@ svg {
   position: relative;
   z-index: 1;
 }
+
+
+/* Static ambient hero lighting avoids large, continuously composited blur layers. */
+.portfolio-hero-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 38rem 30rem at 50% 24%, rgba(125, 211, 252, 0.09), transparent 72%),
+    radial-gradient(ellipse 24rem 24rem at 88% 38%, rgba(167, 139, 250, 0.075), transparent 72%);
+}
+
+@media (max-width: 767px) {
+  .portfolio-hero-glow {
+    background:
+      radial-gradient(ellipse 26rem 22rem at 50% 20%, rgba(125, 211, 252, 0.075), transparent 72%),
+      radial-gradient(ellipse 18rem 18rem at 100% 44%, rgba(167, 139, 250, 0.055), transparent 72%);
+  }
+}
