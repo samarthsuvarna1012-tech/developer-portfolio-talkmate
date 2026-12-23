@@ -488,3 +488,68 @@ svg {
   animation: floatParticle 8s ease-in-out infinite;
 }
 
+
+
+/* Lightweight cursor-reactive ambient orbs. No idle animation loop or layout work. */
+.cursor-orbs-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.cursor-orbs-layer[data-visible="true"] {
+  opacity: 1;
+}
+
+.cursor-orb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: block;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate3d(var(--cursor-x, -100px), var(--cursor-y, -100px), 0) translate(-50%, -50%);
+  will-change: transform;
+}
+
+.cursor-orb--outer {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  background: rgba(56, 189, 248, 0.025);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.08);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cursor-orb--middle {
+  width: 17px;
+  height: 17px;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  box-shadow: 0 0 16px rgba(167, 139, 250, 0.16);
+  transition: transform 155ms ease-out;
+}
+
+.cursor-orb--core {
+  width: 6px;
+  height: 6px;
+  background: rgba(186, 230, 253, 0.9);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+  transition: transform 65ms linear;
+}
+
+@media (pointer: coarse), (max-width: 767px), (prefers-reduced-motion: reduce) {
+  .cursor-orbs-layer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-orb {
+    transition: none;
+    will-change: auto;
+  }
+}
