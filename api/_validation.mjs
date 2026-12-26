@@ -42,3 +42,13 @@ export function isValidFileData(fileData) {
   return decoded.toString("base64") === data && decoded.byteLength <= MAX_FILE_SIZE_BYTES
     && hasExpectedFileSignature(mimeType, decoded);
 }
+
+const MAX_CUSTOM_INSTRUCTIONS_LENGTH = 1_200;
+
+export function isValidCustomInstructions(value) {
+  return value === undefined || (
+    typeof value === "string"
+    && value.length <= MAX_CUSTOM_INSTRUCTIONS_LENGTH
+    && !value.includes("\0")
+  );
+}
