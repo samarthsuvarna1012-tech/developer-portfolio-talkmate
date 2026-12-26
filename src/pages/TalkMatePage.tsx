@@ -32,6 +32,18 @@ Try a prompt starter or choose a persona above to begin.`,
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
 };
 
+function triggerDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
 export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   // Chat Sessions state stored in localStorage
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
@@ -81,7 +93,17 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     }];
   });
 
-  const [activeSessionId, setActiveSessionId] = useState<string>(() => sessions[0]?.id || 'session-default');
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => {
+    try {
+      const savedActiveSessionId = localStorage.getItem('talkmate_active_session_v1');
+      if (savedActiveSessionId && sessions.some((session) => session.id === savedActiveSessionId)) {
+        return savedActiveSessionId;
+      }
+    } catch {
+      // Session selection can fall back to the newest conversation when storage is unavailable.
+    }
+    return sessions[0]?.id || 'session-default';
+  });
   const [sessionDrawerOpen, setSessionDrawerOpen] = useState(false);
   const [searchSessionQuery, setSearchSessionQuery] = useState('');
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -115,6 +137,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const recognitionRestartOnEndRef = useRef(false);
   const chatAbortControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
+  const storageErrorShownRef = useRef(false);
 
   // Stop an in-flight network request when TalkMate is unmounted.
   useEffect(() => {
@@ -138,10 +161,26 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
           : message),
       }));
       localStorage.setItem('talkmate_sessions_v1', JSON.stringify(sessionsForStorage));
+      storageErrorShownRef.current = false;
     } catch (e) {
       console.error('Failed saving chat sessions:', e);
+      if (!storageErrorShownRef.current) {
+        storageErrorShownRef.current = true;
+        setNotice({
+          type: 'error',
+          message: 'TalkMate could not save this conversation because browser storage is full or unavailable. Export your chats and remove older conversations to free space.',
+        });
+      }
     }
   }, [sessions]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('talkmate_active_session_v1', activeSessionId);
+    } catch (error) {
+      console.error('Failed saving active TalkMate session:', error);
+    }
+  }, [activeSessionId]);
 
   // Ensure window starts at top on mount
   useEffect(() => {
@@ -653,22 +692,111 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     let extension: string;
 
     if (type === 'json') {
-      blob = new Blob([JSON.stringify(messages, null, 2)], { type: 'application/json' });
+      const exportableMessages = messages.map((message) => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        timestamp: message.timestamp,
+        ...(message.fileData ? { attachment: { name: message.fileData.name, mimeType: message.fileData.mimeType, contentsIncluded: false } } : {}),
+      }));
+      blob = new Blob([JSON.stringify(exportableMessages, null, 2)], { type: 'application/json' });
       extension = 'json';
     } else {
       const formattedText = messages
-        .map((m) => `### ${m.role === 'user' ? 'User' : 'TalkMate AI'} (${m.timestamp})\n\n${m.content}\n`)
-        .join('\n---\n\n');
+        .map((message) => [
+          `### ${message.role === 'user' ? 'User' : 'TalkMate AI'} (${message.timestamp})`,
+          message.content,
+          ...(message.fileData ? [`Attachment: ${message.fileData.name} (${message.fileData.mimeType}); file contents are not included.`] : []),
+        ].join('\n\n'))
+        .join('\n\n---\n\n');
       blob = new Blob([formattedText], { type: 'text/markdown' });
       extension = 'md';
     }
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `talkmate-${activeSession.title.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.${extension}`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const safeTitle = activeSession.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'conversation';
+    triggerDownload(blob, `talkmate-${safeTitle}-${Date.now()}.${extension}`);
+  };
+
+  const downloadAllChatHistory = (type: 'markdown' | 'json') => {
+    const exportedAt = new Date().toISOString();
+    const personaName = (personaId: string) => AI_PERSONAS.find((persona) => persona.id === personaId)?.name || personaId;
+
+    if (type === 'json') {
+      const archive = {
+        formatVersion: 1,
+        exportedAt,
+        sessions: sessions.map((session) => ({
+          id: session.id,
+          title: session.title,
+          personaId: session.personaId,
+          personaName: personaName(session.personaId),
+          createdAt: session.createdAt,
+          updatedAt: session.updatedAt,
+          messages: session.messages.map((message) => ({
+            id: message.id,
+            role: message.role,
+            content: message.content,
+            timestamp: message.timestamp,
+            ...(message.fileData ? { attachment: { name: message.fileData.name, mimeType: message.fileData.mimeType, contentsIncluded: false } } : {}),
+          })),
+        })),
+      };
+      triggerDownload(
+        new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' }),
+        `talkmate-archive-${exportedAt.replace(/[:.]/g, '-')}.json`,
+      );
+    } else {
+      const sections = sessions.map((session) => {
+        const lines = [
+          `## ${session.title}`,
+          `- Persona: ${personaName(session.personaId)}`,
+          `- Created: ${session.createdAt}`,
+          `- Updated: ${session.updatedAt}`,
+          '',
+        ];
+        for (const message of session.messages) {
+          lines.push(
+            `### ${message.role === 'user' ? 'User' : 'TalkMate AI'} (${message.timestamp})`,
+            message.content || '_No text content._',
+          );
+          if (message.fileData) {
+            lines.push(`Attachment: ${message.fileData.name} (${message.fileData.mimeType}); file contents are not included.`);
+          }
+          lines.push('');
+        }
+        return lines.join('\n');
+      });
+      const markdown = ['# TalkMate AI — Conversation Archive', `Exported: ${exportedAt}`, ...sections].join('\n\n---\n\n');
+      triggerDownload(
+        new Blob([markdown], { type: 'text/markdown' }),
+        `talkmate-archive-${exportedAt.replace(/[:.]/g, '-')}.md`,
+      );
+    }
+
+    showNotice('success', `Exported all ${sessions.length} conversations. Attachment file contents were excluded.`);
+  };
+
+  const clearAllSessions = () => {
+    if (!window.confirm('Delete every saved TalkMate conversation from this browser? This cannot be undone.')) return;
+
+    chatAbortControllerRef.current?.abort();
+    chatAbortControllerRef.current = null;
+    setIsLoading(false);
+
+    const now = new Date().toISOString();
+    const replacementSession: ChatSession = {
+      id: `session-${Date.now()}`,
+      title: 'New Conversation',
+      messages: [DEFAULT_WELCOME_MSG],
+      personaId: selectedPersona.id,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setSessions([replacementSession]);
+    setActiveSessionId(replacementSession.id);
+    setSearchSessionQuery('');
+    setSessionDrawerOpen(false);
+    showNotice('success', 'All saved conversations were cleared from this browser.');
   };
 
   const clearChat = () => {
@@ -1284,6 +1412,34 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
               >
                 <Plus className="w-4 h-4" />
                 <span>New Conversation</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => downloadAllChatHistory('markdown')}
+                  className="py-2 px-2 rounded-lg bg-slate-950/70 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-cyan-300 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  title="Export every conversation as Markdown"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export .md
+                </button>
+                <button
+                  onClick={() => downloadAllChatHistory('json')}
+                  className="py-2 px-2 rounded-lg bg-slate-950/70 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-cyan-300 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  title="Export every conversation as JSON"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Export .json
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-500 text-center">Exports include conversation text and attachment names, never attachment contents.</p>
+              <button
+                onClick={clearAllSessions}
+                className="w-full py-2 px-3 rounded-lg bg-red-950/30 hover:bg-red-950/60 border border-red-900/60 text-red-300 hover:text-red-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                title="Delete every saved conversation from this browser"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear all conversations
               </button>
 
               {/* Search Bar */}
