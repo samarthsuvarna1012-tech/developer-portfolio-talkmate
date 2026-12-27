@@ -60,6 +60,10 @@ test('TalkMate AI Core uses a distinct lightweight reactive visual and exposes r
   const orb = await source('src/components/AiOrb.tsx');
   const controls = await source('src/components/core/CoreControlCenter.tsx');
   const css = await source('src/index.css');
+  const waveform = await source('src/components/WaveformVisualizer.tsx');
+  assert.match(waveform, /not an audio-level meter/);
+  assert.match(waveform, /talkmate-wave-indicator/);
+  assert.doesNotMatch(waveform, /Math\.random/);
   assert.match(orb, /core-state-listening|core-state-\$\{activeState\}/);
   assert.match(orb, /core-orbit-slow/);
   assert.match(orb, /aria-pressed/);
