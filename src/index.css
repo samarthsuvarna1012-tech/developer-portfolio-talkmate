@@ -488,3 +488,57 @@ svg {
   animation: floatParticle 8s ease-in-out infinite;
 }
 
+
+
+/* TalkMate reactive neural core: lightweight SVG/CSS rendering, no WebGL scene. */
+.talkmate-reactive-core {
+  --core-color: #0891b2;
+  --core-bright: #67e8f9;
+  --core-glow: rgba(34, 211, 238, .42);
+  color: var(--text-primary);
+}
+.core-tone-analytical { --core-color: #4f46e5; --core-bright: #a5b4fc; --core-glow: rgba(99, 102, 241, .42); }
+.core-tone-energetic { --core-color: #c2410c; --core-bright: #fbbf24; --core-glow: rgba(245, 158, 11, .42); }
+.core-tone-calm { --core-color: #0f766e; --core-bright: #5eead4; --core-glow: rgba(20, 184, 166, .38); }
+.core-tone-creative { --core-color: #9333ea; --core-bright: #e879f9; --core-glow: rgba(217, 70, 239, .42); }
+.core-aura {
+  background: radial-gradient(circle, var(--core-glow) 0%, rgba(99, 102, 241, .12) 48%, transparent 72%);
+  animation: core-breathe 5s ease-in-out infinite;
+}
+.core-orbit-slow { transform-origin: 160px 160px; animation: core-rotate 42s linear infinite; }
+.core-orbit-reverse { transform-origin: 160px 160px; animation: core-rotate-reverse 28s linear infinite; }
+.core-orbit-fast { transform-origin: 160px 160px; animation: core-rotate 13s linear infinite; }
+.core-orbit-medium { transform-origin: 160px 160px; animation: core-rotate-reverse 19s linear infinite; }
+.core-crystal { transform-origin: 160px 160px; animation: core-crystal-breathe 4s ease-in-out infinite; }
+.core-inner-ring { transform-origin: 160px 160px; animation: core-rotate 9s linear infinite; stroke-dasharray: 12 5; }
+.core-heart { filter: drop-shadow(0 0 10px var(--core-bright)); animation: core-heartbeat 3s ease-in-out infinite; }
+.core-activation { box-shadow: 0 0 42px var(--core-glow), inset 0 0 22px rgba(255,255,255,.08); }
+.core-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px currentColor; }
+.core-status-listening { background: #22d3ee; color: #22d3ee; animation: core-status-pulse .8s ease-in-out infinite alternate; }
+.core-status-thinking { background: #a78bfa; color: #a78bfa; animation: core-status-pulse .65s ease-in-out infinite alternate; }
+.core-status-speaking { background: #38bdf8; color: #38bdf8; animation: core-status-pulse .45s ease-in-out infinite alternate; }
+.core-state-listening .core-aura { animation-duration: 1.2s; }
+.core-state-listening .core-crystal { animation-duration: 1.1s; }
+.core-state-listening .core-heart { animation-duration: .65s; }
+.core-state-thinking .core-orbit-slow { animation-duration: 8s; }
+.core-state-thinking .core-orbit-reverse { animation-duration: 6s; }
+.core-state-thinking .core-heart { animation-duration: .8s; }
+.core-state-speaking .core-crystal { animation-duration: 1.4s; }
+.core-state-speaking .core-heart { animation-duration: .5s; }
+@keyframes core-rotate { to { transform: rotate(360deg); } }
+@keyframes core-rotate-reverse { to { transform: rotate(-360deg); } }
+@keyframes core-breathe { 0%, 100% { opacity: .5; transform: scale(.88); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes core-crystal-breathe { 0%, 100% { opacity: .82; filter: saturate(.9); } 50% { opacity: 1; filter: saturate(1.35) brightness(1.12); } }
+@keyframes core-heartbeat { 0%, 100% { transform: scale(.88); opacity: .78; } 50% { transform: scale(1.18); opacity: 1; } }
+@keyframes core-status-pulse { from { opacity: .45; transform: scale(.8); } to { opacity: 1; transform: scale(1.25); } }
+.talkmate-core-controls button:focus-visible,
+.talkmate-core-controls select:focus-visible,
+.talkmate-core-controls textarea:focus-visible,
+.talkmate-core-controls input:focus-visible { outline: 2px solid rgba(103, 232, 249, .75); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .talkmate-reactive-core *,
+  .talkmate-reactive-core .core-aura { animation: none !important; }
+}
+@media (max-width: 420px) {
+  .talkmate-reactive-core > div:first-child { height: 280px; }
+}
