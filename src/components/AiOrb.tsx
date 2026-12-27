@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, AudioLines, BrainCircuit, Mic, MicOff, Sparkles } from 'lucide-react';
+import { Activity, AudioLines, BrainCircuit, MicOff, Sparkles } from 'lucide-react';
 
 export type OrbStatus = 'idle' | 'listening' | 'speaking' | 'thinking';
 export type OrbState = OrbStatus;
