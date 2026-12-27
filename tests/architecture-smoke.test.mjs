@@ -57,7 +57,7 @@ test('portfolio navigation, project discovery, and return-to-top remain availabl
 });
 
 
-test('TalkMate AI Core uses a distinct lightweight reactive visual and exposes real app states', async () => {
+test('TalkMate restores the original holographic orb while retaining the control center', async () => {
   const orb = await source('src/components/AiOrb.tsx');
   const controls = await source('src/components/core/CoreControlCenter.tsx');
   const css = await source('src/index.css');
@@ -65,15 +65,15 @@ test('TalkMate AI Core uses a distinct lightweight reactive visual and exposes r
   assert.match(waveform, /not an audio-level meter/);
   assert.match(waveform, /talkmate-wave-indicator/);
   assert.doesNotMatch(waveform, /Math\.random/);
-  assert.match(orb, /core-state-listening|core-state-\$\{activeState\}/);
-  assert.match(orb, /core-orbit-slow/);
-  assert.match(orb, /aria-pressed/);
+  assert.match(orb, /RING_CONFIGS/);
+  assert.match(orb, /animate-ring-1/);
+  assert.match(orb, /isListening/);
   assert.match(controls, /onNewChat/);
   assert.match(controls, /onVoiceToggle/);
   assert.match(controls, /Connection health/);
   assert.match(controls, /Activity reflects real app events/);
-  assert.match(css, /core-state-thinking/);
-  assert.match(css, /talkmate-reactive-core/);
+  assert.match(css, /@keyframes ringRotate1/);
+  assert.match(css, /\.talkmate-core-controls button:focus-visible/);
 });
 
 test('TalkMate local memory is opt-in, bounded, and only sent as reference context', async () => {
