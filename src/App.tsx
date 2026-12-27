@@ -159,7 +159,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col selection:bg-[var(--accent-strong)] selection:text-[var(--bg-canvas)] font-sans antialiased">
-      <Suspense fallback={null}><Interactive3DBackground /></Suspense>
+      {currentPath !== '/talkmate' && <Suspense fallback={null}><Interactive3DBackground /></Suspense>}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-cyan-500 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950 focus:outline-none focus:ring-2 focus:ring-cyan-300"
