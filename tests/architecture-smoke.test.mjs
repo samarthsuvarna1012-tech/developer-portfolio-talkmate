@@ -12,6 +12,7 @@ test('portfolio routes keep TalkMate lazy-loaded and directly addressable', asyn
   assert.match(app, /path\.startsWith\('\/talkmate'\)/);
   assert.match(app, /lazy\(\(\) => import\('\.\/pages\/TalkMatePage'\)/);
   assert.match(app, /window\.history\.pushState/);
+  assert.match(app, /currentPath !== '\/talkmate' && <Suspense fallback=\{null\}><Interactive3DBackground \/><\/Suspense>/);
   assert.match(app, /window\.addEventListener\('popstate'/);
 });
 
