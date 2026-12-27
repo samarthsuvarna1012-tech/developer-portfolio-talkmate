@@ -473,6 +473,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
     setInputContent('');
     setAttachedFile(null);
     setIsLoading(true);
+    setResponseMs(null);
     const requestController = new AbortController();
     chatAbortControllerRef.current?.abort();
     chatAbortControllerRef.current = requestController;
