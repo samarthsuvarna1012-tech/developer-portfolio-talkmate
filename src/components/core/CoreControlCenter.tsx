@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, Brain, ChevronDown, Command, Database, Mic, Plus, Settings2, ShieldCheck, Sparkles, Trash2, Volume2, Wifi } from 'lucide-react';
-import type { AIPersona } from '../types';
+import type { AIPersona } from '../../types';
 
 type CoreControlCenterProps = {
   personas: AIPersona[];
