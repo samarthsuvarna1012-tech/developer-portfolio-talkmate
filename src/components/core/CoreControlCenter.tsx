@@ -36,8 +36,8 @@ export const CoreControlCenter: React.FC<CoreControlCenterProps> = ({
   const [editingMemory, setEditingMemory] = useState(false);
 
   useEffect(() => {
-    onMemoryContextChange(memoryEnabled ? memoryText.trim().slice(0, 3000) : '');
-  }, [memoryEnabled, memoryText, onMemoryContextChange]);
+    if (!editingMemory) onMemoryContextChange(memoryEnabled ? memoryText.trim().slice(0, 3000) : '');
+  }, [memoryEnabled, memoryText, editingMemory, onMemoryContextChange]);
 
   const status = isListening ? 'Listening to microphone input'
     : isLoading ? 'Generating a response'
