@@ -59,7 +59,7 @@ export const AiOrb: React.FC<AiOrbProps> = ({
             <filter id="energy-shine"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           </defs>
           <ellipse className="energy-halo" cx="260" cy="190" rx="126" ry="112" fill="var(--core-glow)" filter="url(#energy-blur)" />
-          <g className="energy-orbit energy-orbit-a">
+          <g className="energy-orbit energy-orbit-a core-orbit-slow">
             <ellipse cx="260" cy="190" rx="177" ry="57" fill="none" stroke="url(#energy-ring)" strokeWidth="2.2" />
             <ellipse cx="260" cy="190" rx="177" ry="57" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="7" filter="url(#energy-blur)" />
           </g>
