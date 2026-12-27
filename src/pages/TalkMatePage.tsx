@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { CoreControlCenter } from '../components/core/CoreControlCenter';
 import { 
   Bot, Send, Mic, MicOff, Paperclip, Sparkles, Trash2, Download, Copy, Check, 
   ArrowLeft, Volume2, VolumeX, Code2, CheckSquare, Lightbulb, BookOpen, 
@@ -104,6 +105,9 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
   const [serverStatus, setServerStatus] = useState<{ status: string } | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [notice, setNotice] = useState<{ type: 'info' | 'error' | 'success'; message: string } | null>(null);
+  const [responseMs, setResponseMs] = useState<number | null>(null);
+  const [memoryContext, setMemoryContext] = useState('');
+  const handleMemoryContextChange = React.useCallback((context: string) => setMemoryContext(context), []);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
@@ -496,12 +500,14 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         fileData: m.id === latestAttachment?.id ? m.fileData : undefined,
       }));
 
+      const requestStartedAt = performance.now();
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: historyForApi,
           personaId: selectedPersona.id,
+          memoryNotes: memoryContext,
         }),
         signal: requestController.signal,
       });
@@ -517,6 +523,7 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
       let accumulatedText = '';
       let buffer = '';
       let receivedDone = false;
+      let firstTokenReceived = false;
 
       const processFrame = (frame: string) => {
         const dataLines = frame.split(/\r?\n/).filter((line) => line.startsWith('data:'));
@@ -525,6 +532,10 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
         if (payload.error) throw new Error(payload.error);
         if (payload.done === true) receivedDone = true;
         if (payload.text) {
+          if (!firstTokenReceived) {
+            firstTokenReceived = true;
+            setResponseMs(Math.round(performance.now() - requestStartedAt));
+          }
           accumulatedText += payload.text;
           setSessions((prev) => prev.map((s) => s.id === activeSessionId
             ? { ...s, messages: s.messages.map((msg) => msg.id === assistantMsgId ? { ...msg, content: accumulatedText } : msg) }
@@ -826,6 +837,23 @@ export const TalkMatePage: React.FC<TalkMatePageProps> = ({ onNavigate }) => {
                 <span className="text-emerald-400 font-bold">SSE Streaming</span>
               </div>
             </div>
+
+            <CoreControlCenter
+              personas={AI_PERSONAS}
+              selectedPersona={selectedPersona}
+              onPersonaChange={setSelectedPersona}
+              onNewChat={createNewSession}
+              onVoiceToggle={toggleSpeechRecognition}
+              onClearChat={clearChat}
+              onExport={() => downloadChatHistory('markdown')}
+              isListening={isListening}
+              isListeningSupported={isListeningSupported}
+              isLoading={isLoading}
+              apiReachable={serverStatus?.status === 'ok'}
+              responseMs={responseMs}
+              messageCount={messages.length}
+              onMemoryContextChange={handleMemoryContextChange}
+            />
 
           </div>
 
