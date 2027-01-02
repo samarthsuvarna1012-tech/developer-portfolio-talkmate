@@ -488,3 +488,14 @@ svg {
   animation: floatParticle 8s ease-in-out infinite;
 }
 
+
+
+/* Voice session indicator and accessible core controls. */
+.talkmate-core-controls button:focus-visible,
+.talkmate-core-controls select:focus-visible,
+.talkmate-core-controls textarea:focus-visible,
+.talkmate-core-controls input:focus-visible { outline: 2px solid rgba(103, 232, 249, .75); outline-offset: 2px; }
+.talkmate-wave-bar { background: linear-gradient(to top, #0891b2, #67e8f9 70%, #e0f2fe); transform: scaleY(.18); transform-origin: center; opacity: .55; }
+.talkmate-wave-listening .talkmate-wave-bar { animation: talkmate-wave-pulse 1s ease-in-out infinite alternate; }
+.talkmate-wave-speaking .talkmate-wave-bar { animation: talkmate-wave-pulse .72s ease-in-out infinite alternate; background: linear-gradient(to top, #6366f1, #22d3ee 70%, #fff); }
+@keyframes talkmate-wave-pulse { from { transform: scaleY(.16); opacity: .45; } to { transform: scaleY(.92); opacity: 1; } }
