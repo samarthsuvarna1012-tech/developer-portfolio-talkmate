@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: portfolio-ci-${{ github.ref }}
@@ -29,17 +29,6 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Apply compatible dependency security updates
-        run: npm audit fix
-        continue-on-error: true
-      - name: Upload dependency lockfile after audit fix
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: talkmate-fixed-lockfile
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
       - name: Enforce dependency security audit
         run: npm audit --audit-level=moderate
       - name: Report dependency vulnerability details
@@ -53,20 +42,3 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
-      - name: Commit compatible dependency fixes
-        if: github.event_name == 'pull_request' && github.head_ref == 'feature/talkmate-ai-core'
-        shell: bash
-        run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "No dependency lockfile changes to commit."
-            exit 0
-          fi
-          cp package-lock.json /tmp/package-lock.json
-          git fetch origin "${GITHUB_HEAD_REF}"
-          git checkout -B "${GITHUB_HEAD_REF}" "origin/${GITHUB_HEAD_REF}"
-          cp /tmp/package-lock.json package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "chore(deps): resolve npm audit vulnerabilities"
-          git push origin "HEAD:${GITHUB_HEAD_REF}"
