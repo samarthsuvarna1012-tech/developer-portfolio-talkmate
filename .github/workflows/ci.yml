@@ -61,10 +61,10 @@ jobs:
             echo "No dependency lockfile changes to commit."
             exit 0
           fi
-          git diff -- package-lock.json > /tmp/package-lock.patch
+          cp package-lock.json /tmp/package-lock.json
           git fetch origin "${GITHUB_HEAD_REF}"
           git checkout -B "${GITHUB_HEAD_REF}" "origin/${GITHUB_HEAD_REF}"
-          git apply /tmp/package-lock.patch
+          cp /tmp/package-lock.json package-lock.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package-lock.json
